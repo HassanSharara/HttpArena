@@ -82,10 +82,13 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(h.answer("%4Baffee://localhost:8080/pot-2", "start", "Rum;q=0.5, Cream;q=0.5"),
                          (200, "no", "Rum, Cream"))
 
-    def test_the_page_and_the_script_agree(self):
-        md = (ROOT / "site" / "data" / "hackathon.md").read_text(encoding="utf-8")
-        self.assertEqual(re.search(r"```text\n(.*?)```", md, re.S).group(1).split(), h.SCHEMES)
-        self.assertIn("`" + ", ".join(h.MENU) + "`", md)
+    def test_the_guide_and_the_script_agree(self):
+        # the guide (site/data/hackathon-guide.md) writes out the 23 schemes, a line each, and the
+        # menu, the body of every 406, as text blocks
+        md = (ROOT / "site" / "data" / "hackathon-guide.md").read_text(encoding="utf-8")
+        blocks = [b.split("\n") for b in re.findall(r"```text\n(.*?)\n```", md, re.S)]
+        self.assertIn(h.SCHEMES, blocks)
+        self.assertIn([", ".join(h.MENU)], blocks)
 
 
 class TemplateTests(unittest.TestCase):

@@ -1,5 +1,9 @@
 {
   "title": "December Hackathon",
   "test": "HTCPCP",
-  "poll": "https://polls.genhttp.run/p/jb4uv7fqdp"
+  "poll": "https://polls.genhttp.run/p/jb4uv7fqdp",
+  "language": "",
+  "start": "2026-12-19T00:00:00Z",
+  "deadline": "2026-12-31T18:00:00Z",
+  "results": "2027-01-01"
 }
