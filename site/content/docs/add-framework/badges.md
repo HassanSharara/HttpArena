@@ -89,6 +89,36 @@ who is ahead of whom. The link opens the board filtered to that language with
 `#lang=Rust`, an exact match unlike the search box, so the field on the page is
 the field the badge claims.
 
+## With memory efficiency
+
+Also optional. The board's **Memory efficiency** toggle adds the
+[memory efficiency bonus](/docs/scoring/composite-score/#memory-efficiency-bonus):
+up to 500 more on each profile's score, for throughput per MiB of memory.
+Append `-mem` to any of the file names above for the rank with the toggle on.
+The badge reads **HTTP Arena H/1.1 + memory**:
+
+```md
+[![HTTP Arena H/1.1 + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/actix/h1-mem.json)](https://http-arena.com/#type=emerging,flagship&tuned=0&mem=1)
+```
+
+| File | Field |
+|---|---|
+| `h1-mem.json` | standard entries |
+| `h1-with-tuned-mem.json` | standard + tuned |
+| `h1-rust-mem.json` | standard, one language |
+| `h1-rust-with-tuned-mem.json` | standard + tuned, one language |
+
+Each is in [`/badge/index.json`](https://http-arena.com/badge/index.json)
+under `scopes.<family>`, keyed like the badge without `-mem`, with `Mem`
+appended: `defaultMem`, `withTunedMem`, `byLanguageMem` and
+`byLanguageWithTunedMem`.
+
+Unlike the other two suffixes, `-mem` is a **rescore**. The field is the same
+as the badge without it, but every entry is ranked on its composite plus the
+bonus, so the order can differ. The link opens the board with the toggle on
+(`mem=1`), in that order. An entry with no memory figure for a profile gets no
+bonus on it, as on the board.
+
 ## What the colours mean
 
 The two halves are read separately. The **right** half is placement: gold for
@@ -111,10 +141,10 @@ as `type`, next to each entry's ranks.
 
 The rank comes from the [composite score](/docs/scoring/composite-score/) for
 that family: the same sum of normalized per-profile scores the board shows,
-computed the same way, at the board's default settings. Following the badge
-lands you on the field it was measured against, meaning the whole league for
-that family rather than your entry on its own, so `#6 of 83` has the other 82
-next to it.
+computed the same way, at the board's default settings, or with Memory
+efficiency on for a `-mem` badge. Following the badge lands you on the field
+it was measured against, meaning the whole league for that family rather than
+your entry on its own, so `#6 of 83` has the other 82 next to it.
 
 **You are ranked inside your own tier.** `flagship` and `emerging` entries rank
 together as one field, because that is the board's default view. `engine`

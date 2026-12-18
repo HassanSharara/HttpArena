@@ -8,7 +8,8 @@
 // So run the real thing. This lifts the scoring functions out of
 // site/leaderboard/index.html verbatim — no reimplementation — evaluates them
 // against the same data.js the browser gets, and diffs every rank against
-// site/generated/badge/index.json.
+// site/generated/badge/index.json — the -mem badges against the board with its
+// Memory efficiency toggle on, every other badge against it off.
 //
 //     node scripts/check_badge_parity.js
 //
@@ -67,7 +68,8 @@ const D = window.LB_DATA;
 
 // Everything the lifted code reaches for that lives elsewhere in the page.
 // state is pinned to the board's defaults — the view a visitor lands on when
-// they follow the badge and touch nothing.
+// they follow the badge and touch nothing. A -mem badge's link also turns
+// useMem on, so the check flips it for those.
 // langOf is real here, not a stub returning '': the board's state.lang filter
 // goes through it, and the language rank badges are checked against that filter.
 const stubs = `
@@ -89,11 +91,12 @@ const run = new Function('D', `
   ${exclTypes}
   ${milFns}
   ${composite}
-  return function(scope, types, lang, showTuned){
+  return function(scope, types, lang, showTuned, useMem){
     // AGG is state-independent, so its cache survives these being flipped.
     state.scope = scope; state.types = types;
     state.lang = lang || '';
     state.showTuned = !!showTuned;
+    state.useMem = !!useMem;
     return computeComposite();
   };
 `)(D);
@@ -108,8 +111,8 @@ const MIN_FIELD = 2;
 // compared a filtered board against an identically-filtered port and passed
 // while the published field was one short of the board's. Whatever the board
 // renders as a row is the field, and that is what gets compared.
-function ranked(scope, types, lang, showTuned) {
-  const rows = run(scope, types, lang, showTuned).rows
+function ranked(scope, types, lang, showTuned, useMem) {
+  const rows = run(scope, types, lang, showTuned, useMem).rows
     .sort((a, b) => (b.score - a.score) || (a.fw < b.fw ? -1 : a.fw > b.fw ? 1 : 0));
   const out = new Map();
   let prevScore = null, prevRank = 0;
@@ -134,35 +137,39 @@ const isTuned = fw => (D.meta[fw] && D.meta[fw].mode) === 'tuned';
 const problems = [];
 let checked = 0;
 
-// Which key in index.json a given (language, tuned) combination should land on.
-function indexKey(lang, withTuned) {
-  if (lang) return withTuned ? 'byLanguageWithTuned' : 'byLanguage';
-  return withTuned ? 'withTuned' : 'default';
+// Which key in index.json a given (language, tuned, memory) combination should
+// land on. The -mem badges take the same key with Mem appended.
+function indexKey(lang, withTuned, useMem) {
+  const key = lang ? (withTuned ? 'byLanguageWithTuned' : 'byLanguage')
+                   : (withTuned ? 'withTuned' : 'default');
+  return key + (useMem ? 'Mem' : '');
 }
 
 // Every published combination, checked against the board configured the same
-// way. The board is the authority for all four — nothing here recomputes a
+// way. The board is the authority for all eight — nothing here recomputes a
 // subset of its own, which is how the field count went wrong in #1153.
-for (const scope of FAMILIES) {
-  for (const types of LEAGUES) {
-    for (const withTuned of [false, true]) {
-      for (const lang of [null, ...LANGS]) {
-        const expect = ranked(scope, types, lang, withTuned);
-        const where = `${scope}${lang ? ` (${lang})` : ''}${withTuned ? ' [with-tuned]' : ''}`;
-        for (const [fw, e] of expect) {
-          const sc = emitted[slug(fw)] && emitted[slug(fw)].scopes[scope];
-          const got = sc && sc[indexKey(lang, withTuned)];
-          if (e.of < MIN_FIELD || e.score <= 0) {
-            if (got) problems.push(`${fw} ${where}: badge emitted for a field of ${e.of}, score ${e.score.toFixed(1)}`);
-            continue;
-          }
-          checked++;
-          if (!got) { problems.push(`${fw} ${where}: board ranks it #${e.rank} of ${e.of}, no badge emitted`); continue; }
-          if (got.rank !== e.rank || got.of !== e.of) {
-            problems.push(`${fw} ${where}: badge says #${got.rank} of ${got.of}, board says #${e.rank} of ${e.of}`);
-          }
-          if (Math.abs(got.score - e.score) > 0.05) {
-            problems.push(`${fw} ${where}: badge score ${got.score}, board score ${e.score.toFixed(1)}`);
+for (const useMem of [false, true]) {
+  for (const scope of FAMILIES) {
+    for (const types of LEAGUES) {
+      for (const withTuned of [false, true]) {
+        for (const lang of [null, ...LANGS]) {
+          const expect = ranked(scope, types, lang, withTuned, useMem);
+          const where = `${scope}${lang ? ` (${lang})` : ''}${withTuned ? ' [with-tuned]' : ''}${useMem ? ' [mem]' : ''}`;
+          for (const [fw, e] of expect) {
+            const sc = emitted[slug(fw)] && emitted[slug(fw)].scopes[scope];
+            const got = sc && sc[indexKey(lang, withTuned, useMem)];
+            if (e.of < MIN_FIELD || e.score <= 0) {
+              if (got) problems.push(`${fw} ${where}: badge emitted for a field of ${e.of}, score ${e.score.toFixed(1)}`);
+              continue;
+            }
+            checked++;
+            if (!got) { problems.push(`${fw} ${where}: board ranks it #${e.rank} of ${e.of}, no badge emitted`); continue; }
+            if (got.rank !== e.rank || got.of !== e.of) {
+              problems.push(`${fw} ${where}: badge says #${got.rank} of ${got.of}, board says #${e.rank} of ${e.of}`);
+            }
+            if (Math.abs(got.score - e.score) > 0.05) {
+              problems.push(`${fw} ${where}: badge score ${got.score}, board score ${e.score.toFixed(1)}`);
+            }
           }
         }
       }
@@ -172,14 +179,17 @@ for (const scope of FAMILIES) {
 
 // A tuned entry is absent from the default (tuned-excluded) field, so its
 // default URL is served from the tuned-inclusive ranking instead of 404ing.
-// Check that alias really does mirror the with-tuned number.
+// Check that alias really does mirror the with-tuned number, -mem included.
 for (const [s, entry] of Object.entries(emitted)) {
   if (!isTuned(entry.framework)) continue;
   for (const [scope, sc] of Object.entries(entry.scopes)) {
-    if (!sc.default) continue;
-    if (!sc.withTuned) { problems.push(`${entry.framework} ${scope}: tuned entry has a default badge but no with-tuned ranking to alias`); continue; }
-    if (sc.default.rank !== sc.withTuned.rank || sc.default.of !== sc.withTuned.of) {
-      problems.push(`${entry.framework} ${scope}: tuned entry default says #${sc.default.rank} of ${sc.default.of}, with-tuned says #${sc.withTuned.rank} of ${sc.withTuned.of}`);
+    for (const m of ['', 'Mem']) {
+      const def = sc['default' + m], wt = sc['withTuned' + m];
+      if (!def) continue;
+      if (!wt) { problems.push(`${entry.framework} ${scope}: tuned entry has a default${m} badge but no withTuned${m} ranking to alias`); continue; }
+      if (def.rank !== wt.rank || def.of !== wt.of) {
+        problems.push(`${entry.framework} ${scope}: tuned entry default${m} says #${def.rank} of ${def.of}, withTuned${m} says #${wt.rank} of ${wt.of}`);
+      }
     }
   }
 }

@@ -105,6 +105,23 @@ cannot be ranked in a field it is excluded from, so `h1.json` and
 </details>
 
 <details>
+<summary>With memory efficiency</summary>
+
+Append `-mem` to any of the names above for your rank with the board's
+**Memory efficiency** toggle on, which adds a bonus for throughput per MiB of
+memory. The field is the same; the order can change. The badge reads
+**HTTP Arena H/1.1 + memory** and links to the board with the toggle on:
+
+```md
+[![HTTP Arena H/1.1 + memory](https://img.shields.io/endpoint?url=https://http-arena.com/badge/actix/h1-mem.json)](https://http-arena.com/#type=emerging,flagship&tuned=0&mem=1)
+```
+
+Your line is under `scopes.<family>.defaultMem.markdown`, and the other
+variants are keyed the same way with `Mem` appended, as in `byLanguageMem`.
+
+</details>
+
+<details>
 <summary>What the badge shows</summary>
 
 The right half is how you placed: gold for first, then shading down by how far
