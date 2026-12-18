@@ -300,6 +300,14 @@ jobs:
       # per run. The results commit goes on the head this run measured or - when the branch
       # has moved on since without touching the entries measured (main merged in through
       # "Update branch", say) - on the new head, so that is no reason to lose a run either.
+      #
+      # A fork's branch takes the push only when the pull request allows edits from
+      # maintainers, and GitHub offers that only on forks owned by a personal account. For an
+      # organization's fork, or a personal one with it off, the same results go to
+      # results/pr-<n> in this repository instead: a branch off main that each run adds to,
+      # with a pull request of its own, merged after the one it is for. The push is made with
+      # GITHUB_TOKEN either way, and nothing outside site/data and site/static/logs is
+      # committed.
       - name: Commit saved results
         if: inputs.save == 'true'
         env:
@@ -312,13 +320,26 @@ jobs:
           PINNED_SHA: ${{ inputs.sha }}
           PR: ${{ inputs.pr }}
         run: |
-          PR_DATA=$(gh api "/repos/${{ github.repository }}/pulls/$PR" --jq '.head.ref + " " + .head.repo.full_name + " " + .head.sha')
-          PR_BRANCH=$(awk '{print $1}' <<< "$PR_DATA")
-          PR_REPO=$(awk '{print $2}' <<< "$PR_DATA")
-          NOW=$(awk '{print $3}' <<< "$PR_DATA")
+          BASE_REPO="${{ github.repository }}"
+          case "$PR" in ''|*[!0-9]*) echo "::error::pr must be a number, not '$PR'"; exit 1 ;; esac
+          PR_DATA=$(gh api "/repos/$BASE_REPO/pulls/$PR" --jq '[.head.ref, (.head.repo.full_name // "-"), .head.sha, .maintainer_can_modify, (.head.repo.owner.type // "-")] | map(tostring) | join(" ")')
+          read -r PR_BRANCH PR_REPO NOW CAN_MODIFY OWNER_TYPE <<< "$PR_DATA"
           # the commit this run measured: the one the queue pinned, else the head checked out
           RAN="$PINNED_SHA"
           [ -n "$RAN" ] || RAN=$(git rev-parse "refs/remotes/pull/$PR/head" 2>/dev/null || true)
+
+          # Where the results go: the pull request's own branch when this repository can push to
+          # it, else results/pr-<n> here. The workflow names that branch; nothing in the pull
+          # request does.
+          if [ "$PR_REPO" = "$BASE_REPO" ] || [ "$CAN_MODIFY" = "true" ]; then
+            ON_HEAD=true
+            TARGET="$PR_BRANCH"
+            PUSH_REPO="$PR_REPO"
+          else
+            ON_HEAD=false
+            TARGET="results/pr-$PR"
+            PUSH_REPO="$BASE_REPO"
+          fi
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -347,18 +368,27 @@ jobs:
             else
               WHY="the branch moved to \`${NOW:0:9}\` while \`${RAN:0:9}\` was waiting or being measured, and changed the entries this run measured, so the numbers are for code the branch no longer has"
               echo "::error::Results not saved: ${WHY}"
-              gh pr comment "$PR" --repo "${{ github.repository }}" \
+              gh pr comment "$PR" --repo "$BASE_REPO" \
                 --body "⚠️ **This run's results were not saved**: ${WHY}. Nothing was committed, and the board keeps the numbers it has. Ask again to measure the new code."
               exit 1
             fi
           fi
 
-          # the commit is made in a worktree of its own, so the steps after this one keep the
-          # tree the run measured
+          # The commit is made in a worktree of its own, so the steps after this one keep the
+          # tree the run measured. It starts from BASE on the pull request's branch, and on
+          # results/pr-<n> from where the earlier runs left it, else from main as it is now.
+          SAVE_ON="$BASE"
+          if ! $ON_HEAD; then
+            git fetch origin main
+            SAVE_ON=$(git rev-parse origin/main)
+            if git fetch -q origin "+refs/heads/$TARGET:refs/remotes/origin/$TARGET" 2>/dev/null; then
+              SAVE_ON=$(git rev-parse "refs/remotes/origin/$TARGET")
+            fi
+          fi
           SAVE="$RUNNER_TEMP/bench-save"
           rm -rf "$SAVE"
           git worktree prune
-          git worktree add -q --detach "$SAVE" "$BASE"
+          git worktree add -q --detach "$SAVE" "$SAVE_ON"
           trap 'cd "$GITHUB_WORKSPACE" && git worktree remove --force "$SAVE" 2>/dev/null || true' EXIT
           for f in "${files[@]}"; do
             if [ -f "$f" ]; then
@@ -368,14 +398,29 @@ jobs:
               rm -f "$SAVE/$f"
             fi
           done
-          # the rows benchmark.sh wrote to results/, folded into the head's results files the
-          # way it folded them into this tree: a row the run did not measure stays as it is
+          # the rows benchmark.sh wrote to results/, folded into the results files of the commit
+          # saved onto, as benchmark.sh folded them into this tree: a row the run did not
+          # measure stays as it is
           if [ "$SPEC_ONLY" != "true" ] && [ "$RESILIENCE_ONLY" != "true" ] && [ -d results ]; then
             python3 -c 'import sys; sys.path.insert(0, "scripts"); import rebuild_site_data as r; from pathlib import Path; r.merge_results(Path("results"), Path(sys.argv[1]) / "site" / "data", purge=False)' "$SAVE" > /dev/null
             files+=(site/data/results)
           fi
-          # frameworks.json is every meta.json of the branch, rebuilt as the branch has them,
-          # so the commit carries the pull request's own entries and none of main's
+          # frameworks.json is rebuilt from every meta.json of the commit saved onto. On the pull
+          # request's branch those are the branch's, so it carries the pull request's own
+          # entries and none of main's. On results/pr-<n> they are main's, so the ones the pull
+          # request changed are put in first, as BASE has them, for the rebuild only: they are
+          # not committed.
+          if ! $ON_HEAD; then
+            git diff --name-only -z "origin/main...$BASE" -- 'frameworks/*/meta.json' |
+              while IFS= read -r -d '' m; do
+                if git cat-file -e "$BASE:$m" 2>/dev/null; then
+                  mkdir -p "$SAVE/${m%/*}"
+                  git show "$BASE:$m" > "$SAVE/$m"
+                else
+                  rm -f "$SAVE/$m"
+                fi
+              done
+          fi
           python3 -c 'import sys; sys.path.insert(0, "scripts"); import rebuild_site_data as r; from pathlib import Path; r.rebuild_frameworks_json(Path(sys.argv[1]), Path(sys.argv[1]) / "site" / "data")' "$SAVE" > /dev/null
           files+=(site/data/frameworks.json)
 
@@ -384,6 +429,11 @@ jobs:
           if git diff --cached --quiet; then
             echo "No results to commit"
             exit 0
+          fi
+          if grep -qv '^site/data/\|^site/static/logs/' <<< "$(git diff --cached --name-only)"; then
+            echo "::error::Results not saved: the commit would change files outside site/data and site/static/logs"
+            git diff --cached --name-only
+            exit 1
           fi
           if [ "$SPEC_ONLY" = "true" ]; then
             if [ "$COUNT" = "1" ]; then
@@ -403,25 +453,49 @@ jobs:
             MSG="Benchmark results: $COUNT frameworks (${PROFILE:-all tests}) [skip ci]"
           fi
           git commit -q -m "$MSG"
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${PR_REPO}.git"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${PUSH_REPO}.git"
           # A push that does not land loses the results, so it fails the job and says so on
           # the PR instead of passing with a warning nobody reads.
-          if ! out=$(git push origin HEAD:"${PR_BRANCH}" 2>&1); then
+          if ! out=$(git push origin "HEAD:refs/heads/${TARGET}" 2>&1); then
             echo "$out"
             if grep -q "fetch first\|non-fast-forward" <<< "$out"; then
-              WHY="a commit reached \`${PR_BRANCH}\` while the results were being saved"
-            elif grep -q "Permission to .* denied" <<< "$out"; then
-              WHY="\`${PR_REPO}\` does not allow edits from maintainers: turn on *Allow edits from maintainers* on this pull request"
+              WHY="a commit reached \`${TARGET}\` while the results were being saved"
             else
-              WHY="the push to \`${PR_REPO}\` was refused"
+              WHY="the push to \`${PUSH_REPO}\` was refused"
             fi
             echo "::error::Results not saved: ${WHY}"
-            gh pr comment "$PR" --repo "${{ github.repository }}" \
+            gh pr comment "$PR" --repo "$BASE_REPO" \
               --body "⚠️ **This run's results were not saved**: ${WHY}. Nothing was committed, and the board keeps the numbers it has. Save them with a new run."
             exit 1
           fi
           echo "$out"
-          echo "Saved onto ${BASE:0:9}: $MSG"
+          echo "Saved onto ${SAVE_ON:0:9}, on ${TARGET}: $MSG"
+          $ON_HEAD && exit 0
+
+          # results/pr-<n> gets one pull request, opened by the first run that saves there. A
+          # GITHUB_TOKEN can open it only if the repository lets GitHub Actions create pull
+          # requests; if it cannot, the comment links to the form that opens it.
+          if [ "$OWNER_TYPE" = "Organization" ]; then
+            REASON="\`${PR_REPO}\` is an organization's fork, and GitHub lets maintainers push only to forks owned by a personal account"
+            NEXT="Later runs on this pull request add their results there too."
+          else
+            REASON="*Allow edits from maintainers* is off"
+            NEXT="Turn it on, and the next run commits its results to this branch instead."
+          fi
+          URL=$(gh api "repos/$BASE_REPO/pulls?state=open&head=${BASE_REPO%%/*}:${TARGET}" --jq '.[0].html_url // empty') || URL=""
+          if [ -z "$URL" ]; then
+            URL=$(gh pr create --repo "$BASE_REPO" --base main --head "$TARGET" --title "Results for #$PR" \
+              --body "The results of the saved runs on #$PR, whose branch cannot take them: ${REASON}.
+
+          Merge this after #$PR. Each saved run there adds a commit here, with the rows it measured, its logs, and \`site/data/frameworks.json\` with the entries of #$PR.") || URL=""
+          fi
+          if [ -n "$URL" ]; then
+            WHERE="$URL"
+          else
+            WHERE="the branch \`${TARGET}\` ([open its pull request](https://github.com/$BASE_REPO/compare/main...${TARGET}?expand=1&title=Results+for+%23$PR&body=Merge+this+after+%23$PR.))"
+          fi
+          gh pr comment "$PR" --repo "$BASE_REPO" \
+            --body "📦 **This run's results are saved in ${WHERE}**, to be merged after this pull request, because this branch cannot take them: ${REASON}. ${NEXT}"
 
       - name: Post results to PR
         if: always() && inputs.resilience_only != 'true'

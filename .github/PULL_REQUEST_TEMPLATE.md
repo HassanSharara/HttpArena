@@ -8,7 +8,7 @@
 
 ---
 
-**PR Commands** — comment on this PR; the run joins the [benchmark queue](https://http-arena-queue.genhttp.run/) at once, and a reply says when it should start. Every run saves its results: they are committed to this PR and reach the leaderboard when it merges.
+**PR Commands** — comment on this PR; the run joins the [benchmark queue](https://http-arena-queue.genhttp.run/) at once, and a reply says when it should start. Every run saves its results: they are committed to this PR (from a fork, see below) and reach the leaderboard when it merges.
 
 | Command | Description |
 |---------|-------------|
@@ -22,7 +22,7 @@
 | `/spec -f <framework>` | Run the protocol-compliance suites the framework lists in `spec` in its `meta.json`, and save the scores to `site/data/spec/` |
 | `/resilience -f <framework>` | Run the resilience suite and save the verdicts to `site/data/resilience/` |
 
-For `/benchmark`, always specify `-f <framework>`; the flags combine in any order. Results come back as a comment with a per-profile table of RPS, p99, CPU and memory — one table per framework on multi runs. A run measures this branch merged with `main` (main's harness and data), so a branch that cannot merge `main` automatically has to be rebased first; only the results are committed to this branch, never the merge. On a fork, keep *Allow edits from maintainers* on, or the results cannot be committed. The queue runs one job at a time, in a fair order (see its page); a new request for the same run replaces the older one still waiting. For multi-framework PRs (dependency bumps, same-language refactors) prefer `/benchmark-multiple`, which runs everything in a single job and commits all results together, so no run overwrites another. `--compare` works on single-framework runs only.
+For `/benchmark`, always specify `-f <framework>`; the flags combine in any order. Results come back as a comment with a per-profile table of RPS, p99, CPU and memory — one table per framework on multi runs. A run measures this branch merged with `main` (main's harness and data), so a branch that cannot merge `main` automatically has to be rebased first; only the results are committed to this branch, never the merge. On a fork, keep *Allow edits from maintainers* on, and the results are committed to this branch. Without it, and always from an organization's fork, where GitHub does not offer it, they go to the branch `results/pr-<number>` of this repository instead, with a pull request of its own that is merged after this one; each run adds to it, and its comment here says where. The queue runs one job at a time, in a fair order (see its page); a new request for the same run replaces the older one still waiting. For multi-framework PRs (dependency bumps, same-language refactors) prefer `/benchmark-multiple`, which runs everything in a single job and commits all results together, so no run overwrites another. `--compare` works on single-framework runs only.
 
 A `/benchmark` without `-t` also runs the compliance suites, and saves their scores with the results. `/spec` runs the suites alone; without `-f` it runs them for every framework the PR touches. See [Compliance](https://http-arena.com/docs/test-profiles/compliance/).
 
