@@ -15,7 +15,7 @@ A drop-in replacement for Express 5 running on uWebSockets.js, with its own `clu
 |----------|--------|-------------|
 | `/baseline11` | GET/POST | Sums query parameter values, plus the body for POST |
 | `/baseline2` | GET | Sums query parameter values |
-| `/json/:count` | GET | Serializes a slice of the dataset, gzip when the client accepts it |
+| `/json/:count` | GET | Serializes a slice of the dataset, brotli when the client accepts it |
 | `/json?k=` | POST | Parses any JSON document, reorders its arrays by `k` and sends it back |
 | `/delay/:ms` | GET | Waits the milliseconds named in the path, then echoes them back |
 | `/async-db` | GET | Reads from PostgreSQL with a prepared statement |
