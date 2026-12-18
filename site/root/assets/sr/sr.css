@@ -2052,7 +2052,7 @@ html.aisle .tools .a3d-btn{display:inline-flex}
 .doc-body .sp-btn svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .doc-body .sp-btn:hover{background:var(--accent-weak)}
 
-/* ── /hackathon/: the December Hackathon - one test, its table, how the week works ── */
+/* ── /hackathon/: the December Hackathon - one test, its table, how it works ── */
 .doc-body .hk-lede{font-size:1.02rem; color:var(--text)}
 .doc-body .hk-cta{margin:1.1rem 0 1.5rem}
 .doc-body .hk-btn{display:inline-flex; align-items:center; gap:.45rem; padding:.6rem 1rem; border:1px solid var(--accent); color:var(--accent); font:600 .92rem/1 var(--label); letter-spacing:.03em; text-transform:uppercase; text-decoration:none}

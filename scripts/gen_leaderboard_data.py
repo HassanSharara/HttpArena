@@ -4330,7 +4330,7 @@ def build_sponsors_page():
 
 
 # ── /hackathon/ ──────────────────────────────────────────────────────────────
-# The December Hackathon: one test (HTCPCP), its table, and how the week works.
+# The December Hackathon: one test (HTCPCP), its table, and how it works.
 # The board's rail links here. The table's rows are the entries' htcpcp results,
 # saved like any others (scripts/hackathon/benchmark.sh writes them); the
 # explanation under it is site/data/hackathon.md, written like a Knowledge Base page.
@@ -4386,7 +4386,7 @@ def _hackathon_table(hk):
             '<th class="n">%s req/s</th><th class="n">p99</th></tr>' % e(hk.get("test", "")))
     if not rows:
         body = ('<tr><td class="hk-empty" colspan="5">No entries yet: '
-                "they come in on the last day.</td></tr>")
+                "the final run fills this table on January 1.</td></tr>")
     else:
         def entry(r):
             return ('<a href="https://github.com/http-arena/HttpArena/tree/main/frameworks/%s">%s</a>'
@@ -4407,8 +4407,8 @@ def _hackathon_page(hk, about):
     e = _html.escape
     url = SITE + "/hackathon/"
     title = hk.get("title", "December Hackathon")
-    desc = ("One week, one language, one very weird test: the fastest server for HTCPCP, the "
-            "coffee pot protocol of RFC 2324 that gave the web 418 I'm a teapot.")
+    desc = ("December 19 to 31. One language, one very weird test: the fastest server for HTCPCP, "
+            "the coffee pot protocol of RFC 2324 that gave the web 418 I'm a teapot.")
     graph = [
         {"@type": "WebPage", "@id": url + "#page", "name": title, "description": desc,
          "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
@@ -4444,8 +4444,8 @@ def _hackathon_page(hk, about):
             'fetchpriority="high" alt="' + e(HACKATHON_BANNER_ALT) + '">'
             '<h1 class="doc-title">' + e(title) + "</h1>"
             '<div class="doc-body hk-page">'
-            '<p class="hk-lede">One week, one language, one very weird test: build the fastest '
-            'server for HTCPCP, the coffee pot protocol of RFC 2324.</p>'
+            '<p class="hk-lede">December 19 to 31. One language, one very weird test: build the '
+            'fastest server for HTCPCP, the coffee pot protocol of RFC 2324.</p>'
             + ('<p class="hk-cta"><a class="hk-btn" href="%s" target="_blank" rel="noopener">'
                "Vote for the language</a></p>" % e(poll) if poll else "")
             + '<h2 id="results">Results: ' + e(hk.get("test", "")) + "</h2>"
