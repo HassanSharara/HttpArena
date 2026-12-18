@@ -162,8 +162,14 @@ if start < 0 or end <= start:
 d = json.loads(raw[start:end + 1])
 lat = d.get("latency_us") or {}
 codes = d.get("status_codes") or {}
+# zrk's achieved_rate and rate_ratio count every answer, whatever its status.
+# rps and rate_ratio count the 2xx alone, as every generator's rps does
+# (MIN_2XX_SHARE, scripts/lib/common.sh): times the 2xx answers' share, which
+# is their number over the measured run without rounding duration_s again.
+answered = d.get("requests") or 0
+share_2xx = (codes.get("2xx") or 0) / answered if answered else 0
 
-print("rps=%d" % round(d.get("achieved_rate") or 0))
+print("rps=%d" % round((d.get("achieved_rate") or 0) * share_2xx))
 # lat() on the board reads us/ms/s, so hand it microseconds unconverted.
 print("avg_lat=%.1fus" % (lat.get("mean") or 0))
 # The median, which the held-connection profiles score (latency_score.HELD).
@@ -185,7 +191,7 @@ for k in ("1xx", "2xx", "3xx", "4xx", "5xx"):
 # schedule the offered load was not what the profile says it was, and the CPU
 # number is not comparable with anyone else's. Carried through to the result
 # row so the reason is visible rather than inferred from a low rps.
-print("rate_ratio=%.4f" % (d.get("rate_ratio") or 0))
+print("rate_ratio=%.4f" % ((d.get("rate_ratio") or 0) * share_2xx))
 # The adapters that hardcode their own -d have always let the result row
 # inherit the global DURATION, which is wrong for all of them. It matters
 # here because cpu_usec is only readable against the window it was taken

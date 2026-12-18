@@ -19,6 +19,7 @@ class BenchmarkRunTests(unittest.TestCase):
         harness = '''
 set -euo pipefail
 source "$1"
+source "$2"
 parse_profile() { PROF_ENDPOINT=h2; PROF_PIPELINE=1; PROF_CPU=1; PROF_REQ=1; }
 endpoint_tool() { echo h2load; }
 banner() { :; }
@@ -52,7 +53,7 @@ declare -A BEST_M
 '''
         return subprocess.run(
             ["bash", "-c", harness + function + "\nrun_one baseline-h2 256 && exit 0 || exit $?\n", "test",
-             str(ROOT / "scripts/lib/tools/h2load.sh")],
+             str(ROOT / "scripts/lib/tools/h2load.sh"), str(ROOT / "scripts/lib/common.sh")],
             env={**os.environ, "LOAD_OUTPUT": output, "LOAD_EXIT": str(exit_code),
                  "VERSION_SUPPORTED": str(version_supported).lower()},
             capture_output=True, text=True, check=False,

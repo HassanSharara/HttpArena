@@ -28,7 +28,9 @@ This is why a run that misses the rate reports latencies in the seconds: the cli
 
 ## The validity gate
 
-`rate_ratio` is achieved rate over offered rate, and it is published on every row. A run meaningfully below 1.0 did not measure the profile, because the load was not the load, so its CPU figure describes a lighter workload than every other entry's. Those runs are flagged rather than ranked as though they were cheap.
+`rate_ratio` is the rate of 2xx answers over the offered rate, and it is published on every row. A run meaningfully below 1.0 did not measure the profile, because the load was not the load, so its CPU figure describes a lighter workload than every other entry's. Those runs are flagged rather than ranked as though they were cheap.
+
+zrk's own `achieved_rate` and `rate_ratio` count every answer, whatever its status. The harness counts only the 2xx answers in `rate_ratio` and in requests per second, the rate the score's rate factor is taken from, and holds every run to the [rule for answers that are not 2xx](/docs/load-generators/#answers-that-are-not-2xx).
 
 ## Version pinning
 

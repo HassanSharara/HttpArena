@@ -348,7 +348,11 @@ if not k:
     sys.exit(1)
 lat = d.get("latency_us") or {}
 st = d.get("status") or {}
-print("rps=%d" % round(d.get("rps") or 0))
+# gcannon's rps counts every answer; this one the 2xx alone (MIN_2XX_SHARE,
+# scripts/lib/common.sh), times their share. The first window's even_rps has no
+# status classes to take them from.
+answered = d.get("responses") or 0
+print("rps=%d" % round((d.get("rps") or 0) * ((st.get("2xx") or 0) / answered if answered else 0)))
 print("avg_lat=%.1fus" % (lat.get("avg") or 0))
 print("p50_lat=%.1fus" % (lat.get("p50") or 0))
 print("p99_lat=%.1fus" % (lat.get("p99") or 0))

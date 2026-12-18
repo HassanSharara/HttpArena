@@ -23,6 +23,7 @@ def function(path, name):
 HARNESS = '''
 set -euo pipefail
 source "$1"
+source "$2"
 parse_profile() { PROF_ENDPOINT=h2; PROF_PIPELINE=1; PROF_CPU=1; PROF_REQ=1; }
 endpoint_tool() { echo h2load; }
 banner() { :; }
@@ -61,7 +62,8 @@ class CooldownTests(unittest.TestCase):
         script = (HARNESS + function("scripts/lib/common.sh", "cooldown") + "\n" + function("scripts/benchmark.sh", "run_one")
                   + f"\nRUNS={runs}\nCOOLDOWN_RUN={cooldown_run}\n{plan}\n"
                   + f"run_one baseline-h2 {conns}\n")
-        result = subprocess.run(["bash", "-c", script, "test", str(ROOT / "scripts/lib/tools/h2load.sh")],
+        result = subprocess.run(["bash", "-c", script, "test", str(ROOT / "scripts/lib/tools/h2load.sh"),
+                                 str(ROOT / "scripts/lib/common.sh")],
                                 env={**os.environ, "LOAD_OUTPUT": H2}, capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result

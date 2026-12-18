@@ -40,6 +40,10 @@ h2load-h3 --alpn-list=h3 -i requests/static-h2-uris.txt \
 | `-D` | Duration | 5s |
 | `-i` | URI list file (multi-URL rotation) | - |
 
+## Status codes
+
+h2load-h3 prints the same summary as h2load, read the same way: see [h2load's status codes](/docs/load-generators/h2/h2load/#status-codes).
+
 ## Why h2load-h3 instead of oha?
 
 The previous HTTP/3 driver (`oha`) topped out at ~85k req/s and could not saturate any framework - its single-threaded `quinn` client became the bottleneck before the server. h2load-h3 uses ngtcp2's multi-threaded worker model with `sendmmsg` / `recvmmsg` syscall batching, reaching ~580k req/s on the same hardware against the same server (Kestrel + msquic). Both ends are CPU-saturated at that point, which makes the result a fair measurement of the framework's QUIC stack rather than the load generator's.

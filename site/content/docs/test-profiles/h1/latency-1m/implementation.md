@@ -25,7 +25,7 @@ CPU time the server's container actually consumed, read from cgroup v2 `cpu.stat
 | `cpu_usec` | total CPU microseconds across the run |
 | `cpu_per_req_us` | the same divided by requests served - the metric this profile ranks on |
 
-A result only counts if the rate was delivered. `rate_ratio` (achieved over target) ships with every row; a run meaningfully below 1.0 measured a lighter workload than everyone else and is flagged rather than ranked as cheap.
+A result only counts if the rate was delivered. `rate_ratio` (2xx answers per second over the target) ships with every row; a run meaningfully below 1.0 measured a lighter workload than everyone else and is flagged rather than ranked as cheap.
 
 ## Implementation notes
 
@@ -70,6 +70,6 @@ The mean is the queueing signal. By Little's law it is the number of requests in
 
 p99.9 is recorded on every row but not scored. One stall in a twenty-second run moves it a hundredfold - a 166 µs p99 next to a 25 ms p99.9 - so as a score it would let that noise decide ranks.
 
-`rateFactor` is the gate: full credit at 950,000 and above, falling proportionally below it, so a server that quietly serves less cannot look cheap. Nothing is rescaled so the leader lands on exactly 100 - no entry is simultaneously best on cost and both tails, and that gap is information.
+`rateFactor` is the gate: full credit at 950,000 and above, falling proportionally below it, so a server that quietly serves less cannot look cheap. `achieved_rps` counts 2xx answers only, and the run is held to the [rule for answers that are not 2xx](/docs/load-generators/#answers-that-are-not-2xx). Nothing is rescaled so the leader lands on exactly 100 - no entry is simultaneously best on cost and both tails, and that gap is information.
 
 On the composite board this score is normalized against the leading score in the field and contributes on the 0-1,000 basis every profile column uses, so the leader here is worth 1,000 just as the leader of an rps column is. Latency-1M and Latency-10K measure the same thing at two rates, so they share the weight of one profile in the composite, 0.5 each ([weights](/docs/scoring/composite-score/#weights)): the leader here adds 500. Computed by [`scripts/latency_score.py`](https://github.com/MDA2AV/HttpArena/blob/main/scripts/latency_score.py), mirrored in the board's JavaScript; run `python3 scripts/latency_score.py --table --profile latency-1m` for the published results.

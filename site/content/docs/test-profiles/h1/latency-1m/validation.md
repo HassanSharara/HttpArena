@@ -16,6 +16,6 @@ The profile is also unusually hard to game, because the thing an entry would hav
 
 ## The one check that is specific to this profile
 
-`rate_ratio`, the achieved rate over the offered rate, is recorded on every run and published with the row.
+`rate_ratio`, the rate of 2xx answers over the offered rate, is recorded on every run and published with the row.
 
 It is the profile's validity gate rather than a correctness check. A run that did not hold 1,000,000 req/s was not measured under this profile's load, so its CPU figure is not comparable with entries that were. Those runs are flagged rather than ranked as though they were cheap.

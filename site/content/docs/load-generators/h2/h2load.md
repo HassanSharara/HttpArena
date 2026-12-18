@@ -39,6 +39,12 @@ h2load https://localhost:8443/baseline2?a=1&b=1 -c 256 -m 100 -t 64 -D 5s
 | `-i` | URI list file, rotated per request | multi-URI profiles (`static-h2`, `json-h2c`, `gateway-64`, `production-stack`) |
 | `-p h2c` | Cleartext HTTP/2 with prior knowledge | `baseline-h2c`, `json-h2c` |
 
+## Status codes
+
+h2load reports how many requests `succeeded`, answered 2xx or 3xx, and how many `failed`: answered with another status, or not answered at all because the stream broke off, which it also counts as `errored`. It prints the answers by status class as well. A run with any `errored` or `timeout` request is rejected, since those have no answer to judge. The answers are held to the [rule for answers that are not 2xx](/docs/load-generators/#answers-that-are-not-2xx), and requests per second counts the 2xx alone. A failed answer whose status h2load puts in none of its classes (600 and up, or none) is recorded as a 5xx.
+
+A gRPC call that ends in an error `grpc-status` is still an HTTP 200, so it counts as a 2xx here.
+
 ## Why h2load?
 
 gcannon is HTTP/1.1 only (by design - it uses raw request templates and io_uring for maximum throughput). h2load handles TLS negotiation, ALPN, HPACK header compression, and HTTP/2 stream multiplexing natively.

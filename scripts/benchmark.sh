@@ -435,6 +435,16 @@ run_one() {
             [[ "$line" == *=* ]] && m["${line%%=*}"]="${line#*=}"
         done <<< "$metrics"
 
+        # Answers that are not 2xx: one rule for every generator, judged here
+        # from the counts the adapter reports (MIN_2XX_SHARE, common.sh).
+        local why
+        if ! why=$(meets_2xx_share "${m[status_2xx]:-0}" "${m[status_3xx]:-0}" \
+                                   "${m[status_4xx]:-0}" "${m[status_5xx]:-0}"); then
+            warn "run $run failed: $why"
+            dump_benchmark_logs
+            continue
+        fi
+
         # The held-connection profile reports the server's CPU over gcannon's
         # measured window only (scripts/conn_hold.py: that of the last step
         # that passed). The reading above spans the whole run, a million

@@ -83,6 +83,10 @@ Latency is measured per-request from the moment the send SQE is prepared (not wh
 
 For pipelined requests, each request in the batch gets its own send timestamp, and latencies are matched FIFO to response completions.
 
+## Status codes
+
+gcannon counts every answer by status class and prints the counts with its summary (`Status codes: 2xx=..., 3xx=..., 4xx=..., 5xx=...`). Requests per second counts the 2xx alone, and every run is held to the [rule for answers that are not 2xx](/docs/load-generators/#answers-that-are-not-2xx). In a step ramp (`--ramp-p99`) a step with any answer that is not 2xx fails, so the window a CON-1M row reports has none.
+
 ## Fixed-rate mode (`--rate`)
 
 Everywhere else gcannon sends the next request the moment the last response arrives. With `--rate N` it holds a fixed total rate instead. The [held-connection profile](/docs/test-profiles/h1/connections/implementation/), CON-1M, runs this way, on a step ramp to a p99 threshold (`--ramp-p99`, `--ramp`, `--ramp-step`), where `--rate` is the rate at the full fleet and every connection keeps its pace as the fleet grows.

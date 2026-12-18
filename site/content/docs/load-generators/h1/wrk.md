@@ -35,6 +35,10 @@ end
 
 The harness runs wrk with `--latency`, which prints the latency distribution wrk records for every request, and takes the p99 column from its 99% line. The flag adds no work to the run: wrk keeps the histogram either way, and only prints it with the flag.
 
+## Status codes
+
+wrk counts every answer in its request total and its `Requests/sec`, whatever the status, and prints `Non-2xx or 3xx responses: N` when N of them were 4xx or 5xx. It tells a 3xx from a 2xx no more than a 4xx from a 5xx, so the results record those N as `status_5xx` and the rest as `status_2xx`. Requests per second counts the 2xx alone: wrk's rate times their share, which is their number over the run's measured duration. Every run is held to the [rule for answers that are not 2xx](/docs/load-generators/#answers-that-are-not-2xx).
+
 ## Parameters
 
 | Parameter | Value |

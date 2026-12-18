@@ -27,19 +27,27 @@ def parse_run(output):
         output, "request summary",
     )
     _, _, done, succeeded, failed, errored, timeout = map(int, counts)
-    if failed or errored or timeout:
-        raise ValueError(f"unsuccessful requests: {failed} failed, {errored} errored, {timeout} timeout")
-    if succeeded <= 0 or succeeded != done:
-        raise ValueError("no complete, successful measurement")
-    statuses = tuple(map(int, one(
+    # A stream that broke off (errored) or timed out has no answer to count.
+    # h2load also counts as failed a request answered with neither 2xx nor 3xx:
+    # that is an answer, reported by status class below and judged by the
+    # harness, as every generator's are (MIN_2XX_SHARE, scripts/lib/common.sh).
+    if errored or timeout:
+        raise ValueError(f"unsuccessful requests: {errored} errored, {timeout} timeout")
+    if done <= 0 or succeeded + failed != done:
+        raise ValueError("no complete measurement")
+    statuses = list(map(int, one(
         r"^status codes:\s*(\d+) 2xx,\s*(\d+) 3xx,\s*(\d+) 4xx,\s*(\d+) 5xx\s*$",
         output, "HTTP status summary",
     )))
-    if statuses[0] < succeeded or any(statuses[1:]):
-        raise ValueError("successful requests must have HTTP 2xx responses")
+    if statuses[0] + statuses[1] < succeeded:
+        raise ValueError("the status summary has fewer 2xx and 3xx answers than requests succeeded")
+    # A failed answer whose status h2load files in none of the four classes
+    # (600 and up, or none at all) is recorded as a 5xx.
+    statuses[3] += max(failed - statuses[2] - statuses[3], 0)
 
     metrics = {
-        "rps": succeeded / duration,
+        # succeeded counts the 3xx answers too; rps counts the 2xx alone
+        "rps": max(succeeded - statuses[1], 0) / duration,
         "duration": f"{duration}s",
         "avg_lat": "",
         "p99_lat": "",
