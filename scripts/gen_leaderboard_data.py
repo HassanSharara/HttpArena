@@ -2137,11 +2137,18 @@ def write_llms_txt(tree, content, families, fw_lang, current, round_name, profil
 # The rules are the Knowledge Base, not a copy of it. A page that states rules says whom they
 # bind in its front matter, `rules: <scope>`. Each `##` section of such a page is one rule,
 # named <page>#<the heading's id on the site>, so a review can cite it by a link that opens
-# on it. Every profile's type-rules box, Implementation Guidelines and Validation page go
-# beside them, and add-framework/reviewing/ is the procedure. site/lambda/Review.cs serves
-# the published file to agents; nothing in it is written anywhere else.
+# on it, and a section opens with its rule: that first sentence is the rule's line in an
+# entry's checklist. Every profile's type-rules box, and its Implementation Guidelines and
+# Validation page cut at their headings, go beside them, and add-framework/reviewing/ is the
+# procedure. site/lambda/Review.cs serves the published file to agents; nothing in it is
+# written anywhere else.
 
 RULE_SCOPES = ("all", "framework", "standard", "tuned", "engine", "infrastructure")
+# the sections of a profile's pages on how it is run and scored, and how to run it, rather than on
+# what the server does: the site shows them, and the review server's profile() leaves them out
+PROFILE_RUN_SECTIONS = {"parameters", "scoring", "what-it-measures", "what-is-measured",
+                        "what-this-test-measures", "checked-while-the-benchmark-runs",
+                        "running-locally", "try-it"}
 RULE_REVIEW = "add-framework/reviewing"
 RULE_META = "add-framework/meta-json"
 RULE_SPEC = "test-profiles/compliance/implementation"
@@ -2233,6 +2240,60 @@ def _rule_sections(key, title, md, url):
     return out
 
 
+def _opening_sentence(md):
+    """The sentence a rule section opens with, as plain text: code kept, links reduced to their
+    labels. "" where the section opens with a list, a table or anything else but a sentence."""
+    body = md.partition("\n")[2] if md.startswith("## ") else md
+    lines = []
+    for line in body.strip().split("\n"):
+        # a list, a table, a quote or code ends the paragraph: the docs start a list on the next line
+        if not line.strip() or re.match(r"\s*([-*+>]\s|\d+[.)]\s|\||```)", line):
+            break
+        lines.append(line.strip())
+    code = r"``.+?``|`[^`\n]*`"
+    text = re.sub(r"(%s)|(?<!!)\[((?:[^\]`]|`[^`\n]*`)+)\]\([^)\s]+\)" % code,
+                  lambda m: m.group(1) or m.group(2), " ".join(lines))
+    # outside code, a star is emphasis
+    text = re.sub(r"(%s)|\*" % code, lambda m: m.group(1) or "", text)
+    # the first full stop that ends a sentence, outside code and past "e.g." and its kind
+    masked = re.sub(code, lambda m: "x" * len(m.group(0)), text)
+    end = re.search(r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)[.!?](?=\s|$)", masked)
+    return text[:end.end()] if end else text
+
+
+def _page_sections(page, url, md):
+    """A profile's page cut at its `##` and `###` headings, each with the anchor it has on the site;
+    the text above the first is the page's own. A section on how the profile is run or scored, and
+    one below it, is no part of the contract."""
+    out, head, level, buf, fence, run_parent = [], None, 0, [], False, False
+
+    def flush():
+        text = "\n".join(buf).strip()
+        if head is None:
+            if text:
+                out.append({"page": page, "anchor": "", "level": 0, "title": "", "url": url,
+                            "markdown": text, "contract": True})
+            return
+        anchor = _slug(head)
+        run = anchor in PROFILE_RUN_SECTIONS or (level == 3 and run_parent)
+        out.append({"page": page, "anchor": anchor, "level": level, "title": head, "url": url + "#" + anchor,
+                    "markdown": "#" * level + " " + head + ("\n\n" + text if text else ""), "contract": not run})
+
+    for line in md.split("\n"):
+        if line.startswith("```"):
+            fence = not fence
+        heading = None if fence else re.match(r"(#{2,3}) (.*)$", line)
+        if heading:
+            flush()
+            level, head, buf = len(heading.group(1)), heading.group(2).strip(), []
+            if level == 2:
+                run_parent = _slug(head) in PROFILE_RUN_SECTIONS
+            continue
+        buf.append(line)
+    flush()
+    return out
+
+
 def build_rulebook():
     """The rulebook as one document: the rule pages, every profile's rules, contract and
     validation, the review procedure, and what meta.json may hold."""
@@ -2257,6 +2318,14 @@ def build_rulebook():
             return {}, md(did, raw)
         rules = {k: md(did, v) for k, v in _attrs(box.group(1)).items() if k in dict(TYPE_RULE_LABELS) and v.strip()}
         return rules, md(did, raw[:box.start()] + raw[box.end():])
+
+    def sections(did, contract):
+        """A profile's Implementation Guidelines, the box taken out, and its Validation page, cut at
+        their headings so that a link to one section finds it; and the Validation page's link."""
+        vdid = did.rsplit("/", 1)[0] + "/validation"
+        vurl = SITE + _doc_url(vdid) if vdid in source else ""
+        return (_page_sections("implementation", SITE + _doc_url(did), contract)
+                + (_page_sections("validation", vurl, md(vdid)) if vurl else [])), vurl
 
     rule_pages, keys = [], set()
     # by whom they bind, widest first, and the implementation rules ahead of the pages beside them
@@ -2283,16 +2352,21 @@ def build_rulebook():
         unknown = [pid for pid in bound if pid not in PROFILE_DOC]
         if unknown:
             raise SystemExit(f"{p.relative_to(ROOT)}: rules_profiles names no profile: {', '.join(unknown)}")
+        index = _front(p, "rules_index") == "true"
+        rules = _rule_sections(key, title, md(did), url)
+        if not index:
+            # the rule's line in an entry's checklist; a page of reference is listed by its headings
+            for rule in rules:
+                rule["check"] = _opening_sentence(rule["markdown"])
         rule_pages.append({"key": key, "title": title, "scope": scope, "url": url, "profiles": bound,
-                           "index": _front(p, "rules_index") == "true",
-                           "rules": _rule_sections(key, title, md(did), url)})
+                           "index": index, "rules": rules})
 
     profiles = []
     for cat, rows in CATALOG:
         for pid, label, blurb, _explorer, _scored, s, es, is_ in rows:
             did = PROFILE_DOC[pid]
-            vdid = did.rsplit("/", 1)[0] + "/validation"
             rules, contract = boxed(did)
+            cut, vurl = sections(did, contract)
             profiles.append({
                 "id": pid, "label": label, "blurb": blurb, "category": cat,
                 "family": FAMILY_OF_CAT.get(cat, "h1"),
@@ -2302,23 +2376,21 @@ def build_rulebook():
                 "new": pid in NEW_TESTS,
                 "url": SITE + _doc_url(did),
                 "rules": rules,
-                "implementation": contract,
-                "validationUrl": SITE + _doc_url(vdid) if vdid in source else "",
-                "validation": md(vdid) if vdid in source else "",
+                "validationUrl": vurl,
+                "sections": cut,
             })
 
     # the /spec route the compliance suites run against: no profile of the board, but a contract
     # every entry keeps whose `spec` lists h1 or h2
     rules, contract = boxed(RULE_SPEC)
-    vdid = RULE_SPEC.rsplit("/", 1)[0] + "/validation"
+    cut, vurl = sections(RULE_SPEC, contract)
     spec = {"id": "spec", "label": "Compliance (/spec)", "blurb": "The route the protocol-compliance suites run against; nothing on it is measured.",
             "category": "Compliance", "family": "spec", "familyLabel": "Compliance",
             "scored": {"framework": False, "engine": False, "infrastructure": False}, "new": False,
             "url": SITE + _doc_url(RULE_SPEC),
             "rules": rules,
-            "implementation": contract,
-            "validationUrl": SITE + _doc_url(vdid) if vdid in source else "",
-            "validation": md(vdid) if vdid in source else ""}
+            "validationUrl": vurl,
+            "sections": cut}
 
     # the keys meta.json may hold: the first column of meta-json.md's table of fields
     meta_md = source[RULE_META][0].read_text(encoding="utf-8")

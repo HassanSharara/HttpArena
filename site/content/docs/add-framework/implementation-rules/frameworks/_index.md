@@ -22,7 +22,7 @@ A framework entry subscribes to every scored profile of each family it enters, a
 
 ## Tiers
 
-The three tiers grade one thing: **how proven the entry is in production.** Pick your best fit and it may be adjusted on review. Set it with `meta.json.type`, and give the evidence for it in the pull request: for emerging and flagship, public evidence of production use by people beyond the framework's authors. A new entry whose pull request gives none is experimental.
+The tier grades **how proven the entry is in production**, on evidence the pull request gives: emerging and flagship need public evidence of production use by people beyond the framework's authors, and a new entry whose pull request gives none is experimental. Pick your best fit with `meta.json.type`; it may be adjusted on review.
 
 - **Flagship** - a reference framework of its language or technology: real applications are built on it and run in production by people beyond its authors, and it is actively maintained.
 - **Emerging** - a released, documented framework with some production use beyond its authors, short of being a reference.

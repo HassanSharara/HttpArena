@@ -56,16 +56,50 @@ class RulebookTests(unittest.TestCase):
             with self.subTest(profile=profile["id"]):
                 for key in ("standard", "tuned", "engine"):
                     self.assertTrue(profile["rules"].get(key), f"no {key} rule")
-                self.assertTrue(profile["implementation"].strip())
-                self.assertNotIn("{{<", profile["implementation"])
+                contract = "\n".join(s["markdown"] for s in profile["sections"] if s["page"] == "implementation" and s["contract"])
+                self.assertTrue(contract.strip())
+                self.assertNotIn("{{<", contract)
                 # the box is the rules; the contract does not repeat it
-                self.assertNotIn("**Standard:**", profile["implementation"])
+                self.assertNotIn("**Standard:**", contract)
+
+    def test_every_binding_rule_opens_with_its_rule(self):
+        # the sentence a rule section opens with is its line in an entry's checklist (Review.cs): a
+        # whole sentence, not the colon before a list, and short enough to scan
+        for page in self.book["pages"]:
+            for rule in page["rules"]:
+                with self.subTest(rule=rule["id"]):
+                    if page["index"]:
+                        self.assertNotIn("check", rule)
+                        continue
+                    check = rule["check"]
+                    self.assertRegex(check, r"[.!?]$", "a section opens with its rule, as a sentence")
+                    self.assertLessEqual(len(check), 400)
+                    self.assertNotIn("](", check)
+                    self.assertNotIn("**", check)
+
+    def test_profile_pages_are_cut_at_their_headings(self):
+        ids = heading_ids()
+        for profile in self.book["profiles"] + [self.book["spec"]]:
+            with self.subTest(profile=profile["id"]):
+                pages = {"implementation": profile["url"], "validation": profile["validationUrl"]}
+                for section in profile["sections"]:
+                    self.assertIn(section["level"], (0, 2, 3))
+                    path = pages[section["page"]][len(g.SITE + "/docs/"):].strip("/")
+                    self.assertEqual(section["url"], pages[section["page"]] + ("#" + section["anchor"] if section["anchor"] else ""))
+                    if section["anchor"]:
+                        self.assertIn(section["anchor"], ids[path])
+                # what the profile is run and scored by, and how to run it, is no part of the contract
+                for section in profile["sections"]:
+                    if section["anchor"] in g.PROFILE_RUN_SECTIONS:
+                        self.assertFalse(section["contract"], section["url"])
+        json_validation = [s for s in next(p for p in self.book["profiles"] if p["id"] == "json")["sections"] if s["page"] == "validation"]
+        self.assertIn("no-stale-answers", [s["anchor"] for s in json_validation])
 
     def test_every_link_is_absolute_and_lands_on_a_page_and_heading(self):
         ids = heading_ids()
         texts = [r["markdown"] for p in self.book["pages"] for r in p["rules"]]
         profiles = self.book["profiles"] + [self.book["spec"]]
-        texts += [p["implementation"] + p["validation"] + "\n".join(p["rules"].values()) for p in profiles]
+        texts += ["\n".join([s["markdown"] for s in p["sections"]] + list(p["rules"].values())) for p in profiles]
         texts.append(self.book["review"]["markdown"])
         for text in texts:
             outside_code = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
@@ -116,6 +150,25 @@ class RulebookTests(unittest.TestCase):
         rules = g._rule_sections("page", "Page", md, "https://x/docs/page/")
         self.assertEqual([r["id"] for r in rules], ["page", "page#one", "page#two-it-s"])
         self.assertIn("## not a heading", rules[1]["markdown"])
+
+    def test_a_rule_opens_with_a_sentence_of_plain_text(self):
+        md = ("## Head\n\nUse the [framework's](https://x/) **own** `a. b` API, e.g. its router. "
+              "Then more.\n\nNext paragraph.")
+        self.assertEqual(g._opening_sentence(md), "Use the framework's own `a. b` API, e.g. its router.")
+        # a section that opens with a list states no rule first
+        self.assertEqual(g._opening_sentence("## Head\n\n- one\n- two"), "")
+        # a list straight after the sentence ends it
+        self.assertEqual(g._opening_sentence("## Head\n\nIt may adapt, not exploit. These:\n- one"), "It may adapt, not exploit.")
+
+    def test_profile_sections_split_at_h2_and_h3_and_carry_the_run_out(self):
+        md = ("Intro.\n\n## How it works\n\nText.\n\n```\n## not a heading\n```\n\n### Detail\n\nMore.\n\n"
+              "## Scoring\n\nWeights.\n\n### The formula\n\nMath.\n\n## After\n\nEnd.")
+        sections = g._page_sections("implementation", "https://x/docs/p/", md)
+        self.assertEqual([(s["anchor"], s["level"], s["contract"]) for s in sections],
+                         [("", 0, True), ("how-it-works", 2, True), ("detail", 3, True),
+                          ("scoring", 2, False), ("the-formula", 3, False), ("after", 2, True)])
+        self.assertIn("## not a heading", sections[1]["markdown"])
+        self.assertEqual(sections[2]["url"], "https://x/docs/p/#detail")
 
     def test_shortcodes_are_written_out_and_links_made_absolute(self):
         body = ('{{< type-rules standard="S rule" tuned="T rule" engine="E rule" >}}\n\n'

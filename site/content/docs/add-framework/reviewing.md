@@ -69,10 +69,10 @@ claude mcp add --transport http http-arena https://http-arena.com/mcp
 
 The server reads the rules from these pages as they were last published, so what an agent applies is what an author reads here. Its tools:
 
-| Tool | Answers with |
-|------|--------------|
-| `review_guide` | This page: what a review reads, the checks in order, and how findings are written |
-| `entry_rules` | Given an entry's `meta.json`, what it declares, the problems in the file itself, and every rule that binds it, profile by profile |
-| `profile` | One profile's contract, its rules by type and mode, and what validation checks |
-| `rule` | One rule in full, by the id the other tools give it |
-| `search_rules` | The rules and profile pages that mention a word or phrase |
+| Tool | When | Answers with |
+|------|------|--------------|
+| `review_guide` | First, once | This page: what a review reads, the checks in order, and how findings are written |
+| `entry_rules` | Once per entry | The checklist: given the entry's `meta.json`, the problems in the file, what else to check, a line for every rule that binds the entry under its page's link, its line of each profile's box, and a verdict template |
+| `rule` | To settle or cite a check | One rule in full, by the id or link the checklist gives it, a whole page, a profile's box, or a section of a profile's pages |
+| `profile` | Only for a contract in doubt, or code the pull request changes | One profile's rules by type and mode, its contract, and the names of its validation checks |
+| `search_rules` | For a pattern no rule of the checklist covers | A line for each rule, box line and profile section that holds every word, the rules that bind first |

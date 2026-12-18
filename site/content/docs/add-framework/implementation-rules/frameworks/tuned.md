@@ -10,7 +10,7 @@ Tuned mode (`mode: tuned`) changes how the framework and its runtime are configu
 
 ## What Tuned relaxes
 
-Three Standard rules, and only these:
+Tuned relaxes three Standard rules and no others: production-documented settings, the build options in that rule, and the release requirement.
 
 - [Settings must be production-documented](../standard/#settings-must-be-production-documented): a tuned entry may configure the framework and its runtime beyond what their production documentation recommends, including the settings Standard keeps at their defaults.
 - The build options in that rule: build options the framework ships off by default, and profile-guided optimization, including profiles trained on this benchmark's requests.
@@ -19,6 +19,8 @@ Three Standard rules, and only these:
 Every other Standard rule binds a tuned entry as it binds a standard one.
 
 ## What configuration covers
+
+A tuned entry may change the settings of the framework, its runtime and the libraries its Standard implementation uses.
 
 - Settings and flags of the framework and its runtime, experimental or unstable ones and framework-specific performance flags included
 - Worker, thread-pool and event-loop configuration
@@ -30,9 +32,11 @@ Every other Standard rule binds a tuned entry as it binds a standard one.
 
 ## What is not allowed
 
+Nothing in a tuned entry's endpoint code goes beyond what Standard allows, and nothing pre-computes or caches a response.
+
 - **Anything in the endpoints' code that Standard does not allow**: another JSON library, a zero-copy document, a serializer, emitter, parser or codec written for the entry, compression by hand, a static file handler or cache of the entry's own, batching or framing of the entry's own, bypassing the framework's router or its request and response APIs.
 - **Pre-computed response bodies and response caching**: as for [every entry](/docs/add-framework/implementation-rules/all-entries/#compute-every-response). Upstream data is cached only where a profile calls for it: the cache-aside reads of Production Stack. Its JWT verification is never cached, and the database profiles query the database on every request.
 
 ## When to choose Tuned
 
-When the entry needs configuration, a build option or a version that Standard does not allow. Its code stays the code a standard entry would have.
+Choose Tuned when the entry needs configuration, a build option or a version that Standard does not allow. Its code stays the code a standard entry would have.

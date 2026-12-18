@@ -6,7 +6,7 @@ weight: 1
 rules: standard
 ---
 
-Standard is the default mode for a framework entry (`mode: standard`). It measures what the framework gives you out of the box, the way developers actually use it in real applications - documented APIs, production-grade settings, and standard libraries.
+Standard mode (`mode: standard`, the default for a framework entry) uses the framework the way developers do in real applications: documented APIs, production-grade settings, and standard libraries. It measures what the framework gives you out of the box.
 
 ## Use framework-level APIs
 
@@ -73,7 +73,7 @@ A library is well-established when it is the language's standard library, the on
 
 Two tasks are decided here rather than by the exception below. JSON is serialized by the framework's own default serializer, the language's main one, or another well-established library the framework documents, and the whole body goes through it. A JSON document parsed from a request holds its own copy of every key and string: a zero-copy document, whose keys and strings are views of the request's bytes, saves the allocations the profile measures, and does not count as the document. Postgres is reached through an established driver - one written by the framework's authors counts only if it is established beyond the framework - with raw SQL: no ORM, even where the framework's documentation shows one - this overrides [Use framework-level APIs](#use-framework-level-apis). A client set up to pipeline queries beyond its defaults makes the entry tuned.
 
-**Exception:** a library the framework bundles - shipped and documented as part of the framework - or officially recommends is acceptable. A library the framework's own authors publish beside it counts only if it is well-established on its own terms. A feature of the framework itself is its API, and [Use framework-level APIs](#use-framework-level-apis) applies to it instead.
+**Exception:** a library the framework's own authors publish beside it, bundled or recommended or not, counts only if it is well-established on its own terms. Any other library the framework bundles - shipped and documented as part of the framework - or officially recommends is acceptable. A feature of the framework itself is its API, and [Use framework-level APIs](#use-framework-level-apis) applies to it instead.
 
 ## Static files
 
@@ -81,12 +81,10 @@ The [static file rules](/docs/add-framework/implementation-rules/static-files/) 
 
 ## Deployment-environment tuning
 
-Adapting to the benchmark hardware is permitted:
+Adapting to the benchmark hardware is permitted, and exploiting it is not. These may follow the environment:
 - Worker, process and acceptor counts, read from the CPUs the container gets when the server starts, never hard-coded
 - One process per core on SO_REUSEPORT, where the runtime needs it to use every core
 - The listen backlog
 - Connection pool sizes
 - Connection caps, raised to the connections the profiles hold, whatever the framework calls them
 - Memory limits for the container
-
-The boundary is: **adapt to the environment, do not exploit it.**

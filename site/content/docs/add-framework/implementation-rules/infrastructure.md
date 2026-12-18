@@ -10,6 +10,8 @@ Infrastructure entries (`type: infrastructure`) are reverse proxies and static-f
 
 ## What qualifies
 
+Reverse proxies, standalone static-file servers and edge servers used purely as a proxy are infrastructure.
+
 - Reverse proxies terminating TLS and forwarding upstream (nginx, Caddy, h2o)
 - Standalone static-file servers
 - Edge servers used purely as a proxy in front of an application
@@ -17,6 +19,8 @@ Infrastructure entries (`type: infrastructure`) are reverse proxies and static-f
 Something that embeds one of these servers but ships application code on top of it is not an infrastructure entry - `openresty`, `ngx-php` and `frankenphp` are not - and [Deciding the type](/docs/add-framework/implementation-rules/#deciding-the-type) says which type it is.
 
 ## Rules
+
+An infrastructure entry meets each profile's contract and passes validation through the server's own request handling, with TLS from a standard stack.
 
 - Must implement the endpoint spec correctly and pass the validation suite
 - The rules for [every entry](/docs/add-framework/implementation-rules/all-entries/) apply: pinned sources, the entry's code in the repository, the mounted inputs, every response computed for its request, every request treated the same
@@ -28,7 +32,7 @@ Something that embeds one of these servers but ships application code on top of 
 
 ## Scored profiles
 
-Infrastructure is scored on the eight profiles a server can answer without an application framework behind it:
+Infrastructure is scored on eight profiles, the ones a server can answer without an application framework behind it.
 
 | Category | Profiles |
 |---|---|

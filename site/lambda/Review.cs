@@ -4,31 +4,35 @@
 //   claude mcp add --transport http http-arena https://http-arena.com/mcp
 //
 // The rules are the Knowledge Base. scripts/gen_leaderboard_data.py writes them into the site as
-// rules.json: each rule page cut at its `##` headings, every profile's rules by type and mode with
-// its contract and what validation checks, the /spec route's, the review procedure
-// (add-framework/reviewing/), and what meta.json may hold. The publish workflow puts it online
-// with the rest of the site. Nothing here holds a rule of its own, so a rule changes in the docs
-// and reaches agents with the next publish, with no version of this lambda saved for it.
+// rules.json: each rule page cut at its `##` headings, with the sentence each rule opens with;
+// every profile's rules by type and mode, and its Implementation Guidelines and Validation page cut
+// at their headings; the /spec route's; the review procedure (add-framework/reviewing/); and what
+// meta.json may hold. The publish workflow puts it online with the rest of the site. Nothing here
+// holds a rule of its own, so a rule changes in the docs and reaches agents with the next publish,
+// with no version of this lambda saved for it.
 //
-// The tools answer in Markdown, with each rule as the docs state it, under its id and the link
-// that opens it on the site, so a review cites what an author reads. A page can bind only the
-// entries running some profiles (rules_profiles), and a page of reference is listed rather than
-// printed (rules_index). rules.json is read once per publish that changes it: the book is kept
-// with the SHA-256 of the file it came from.
+// An agent pays for every word it is sent, so the answers are short: entry_rules is a checklist, a
+// line per rule under its page's link, and the full text of a rule, a section or a profile is one
+// call away. A page can bind only the entries running some profiles (rules_profiles), and a page of
+// reference is named rather than listed (rules_index). rules.json is read once per publish that
+// changes it: the book is kept with the SHA-256 of the file it came from.
 //
-//   review_guide          the procedure: what a review reads, the checks in order, how findings are written
-//   entry_rules(meta)     what an entry's meta.json declares, its problems and what to check, and every rule that binds it
-//   profile(name)         one profile's rules by type and mode, its contract and its validation
-//   rule(id)              one rule, a whole page or a profile's rules, by id or link
-//   search_rules(query)   the rules and profile pages that hold every word of a query
+//   review_guide          first, once: the procedure
+//   entry_rules(meta)     once per entry: the checklist
+//   rule(id)              a rule's full text, to settle or cite a check
+//   profile(name)         only for a contract in doubt or code the pull request changes
+//   search_rules(query)   a pattern no rule of the checklist covers
 
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 
 /// <summary>The rules as published. Spec is the /spec route's contract, which the compliance suites run against.</summary>
 public sealed record Book(string Site, string Commit, RuleSection Review, RulePage[] Pages, ProfileRules[] Profiles, ProfileRules Spec, MetaFields Meta)
 {
     /// <summary>Every profile, and the /spec route.</summary>
     public IEnumerable<ProfileRules> AllProfiles => Profiles.Append(Spec);
+
+    public string ShortCommit => Commit.Length > 12 ? Commit[..12] : Commit;
 
     /// <summary>A profile, or the /spec route, by its id or a link to its Implementation Guidelines or Validation page; null where there is none.</summary>
     public ProfileRules Find(string wanted)
@@ -60,16 +64,33 @@ public sealed record Book(string Site, string Commit, RuleSection Review, RulePa
 
 /// <summary>
 /// A page of rules, and whom they bind: all, framework, standard, tuned, engine or infrastructure. Profiles, when it names
-/// any, narrows that to the entries running one of them; Index marks a page of reference that entry_rules lists rather than prints.
+/// any, narrows that to the entries running one of them; Index marks a page of reference that entry_rules names rather than lists.
 /// </summary>
 public sealed record RulePage(string Key, string Title, string Scope, string Url, string[] Profiles, bool Index, RuleSection[] Rules);
 
 /// <summary>One rule: a `##` section of its page (or the text above the first), as Markdown.</summary>
-public sealed record RuleSection(string Id, string Title, string Url, string Markdown);
+public sealed record RuleSection(string Id, string Title, string Url, string Markdown)
+{
+    /// <summary>The sentence the rule opens with, which states it: its line in a checklist. A page of reference has none.</summary>
+    public string Check { get; init; }
+
+    /// <summary>What follows the # of its id, "" for the text above a page's first heading.</summary>
+    public string Anchor => Id.IndexOf('#') is var hash and >= 0 ? Id[(hash + 1)..] : "";
+}
 
 /// <summary>A profile; New is a profile at weight 0 while it is new, which no composite counts yet.</summary>
 public sealed record ProfileRules(string Id, string Label, string Blurb, string Category, string Family, string FamilyLabel, Scoring Scored, bool New, string Url,
-                                  Dictionary<string, string> Rules, string Implementation, string ValidationUrl, string Validation);
+                                  Dictionary<string, string> Rules, string ValidationUrl)
+{
+    /// <summary>Its Implementation Guidelines, the box taken out, then its Validation page, each cut at its headings.</summary>
+    public ProfileSection[] Sections { get; init; } = [];
+}
+
+/// <summary>
+/// A part of a profile's page ("implementation" or "validation"): a `##` or `###` section (Level 2 or 3), or the text above
+/// the first heading (Level 0). One on how the profile is run or scored is no part of the Contract, and profile() leaves it out.
+/// </summary>
+public sealed record ProfileSection(string Page, string Anchor, int Level, string Title, string Url, string Markdown, bool Contract);
 
 /// <summary>Which leagues count a profile in their composite.</summary>
 public sealed record Scoring(bool Framework, bool Engine, bool Infrastructure);
@@ -84,9 +105,9 @@ public static class Review
 {
     private const string Instructions =
         "Rules for reviewing pull requests to HttpArena (github.com/http-arena/HttpArena) that add or change a benchmark entry. " +
-        "Start with review_guide. Then call entry_rules with the entry's meta.json, and profile for each profile it subscribes to. " +
-        "The rules are the docs published at http-arena.com: cite every finding by its rule's link. " +
-        "Where the rules leave a case open, say so instead of deciding it. " +
+        "Call review_guide first, once. Then call entry_rules once per entry, with its meta.json: the checklist, a line per rule that binds it. " +
+        "Read a rule's full text with rule(id) to settle or cite a check. Call profile only for a profile whose code the pull request adds or changes, or whose contract is in doubt. " +
+        "Cite every finding by its rule's link. Where the rules leave a case open, say so instead of deciding it. " +
         "Never write a slash followed by the word benchmark in a pull request comment: the repository starts a benchmark run on that text anywhere in a comment, " +
         "so quote the gRPC path benchmark.BenchmarkService/GetSum and the database URL without the slash in front.";
 
@@ -134,7 +155,7 @@ public sealed class Rulebook(SiteStore site)
 
 public sealed class ReviewTools(Rulebook rulebook)
 {
-    private const int MaxResults = 12;
+    private const int MaxResults = 30;
 
     // a word's hits in a body count up to this many: a long page saying it often is no better a match
     private const int MaxBodyHits = 3;
@@ -142,8 +163,14 @@ public sealed class ReviewTools(Rulebook rulebook)
     // the part of the review page written for people setting an agent up, which an agent already connected does not need
     private const string ForPeople = "\n## With an agent";
 
+    // where a Markdown link goes, which search_rules does not read: every link of the docs holds "implementation-rules" or "test-profiles"
+    private static readonly Regex LinkTarget = new(@"\]\([^)\s]+\)");
+
+    private const string Verdict = "Verdict: approve | changes | reclassify\n" +
+                                   "Then a line per finding: [Violation|Reclassify|Bug|Note] <rule-id> <file:line>: <what the code does> → <what resolves it>\n";
+
     [Tool(ReadOnly = true, Idempotent = true)]
-    [Summary("How a pull request that adds or changes an HttpArena entry is reviewed: what to read, the checks in order, the signs worth a closer look, and how to write findings. Call it first.")]
+    [Summary("Call it first, once: the review procedure.")]
     public async ValueTask<string> ReviewGuide()
     {
         var book = await rulebook.GetAsync();
@@ -153,16 +180,15 @@ public sealed class ReviewTools(Rulebook rulebook)
 
         var text = new StringBuilder();
 
-        text.Append("# ").Append(book.Review.Title).Append("\n\n");
-        text.Append("Source: ").Append(book.Review.Url).Append("\n\n");
+        text.Append("# ").Append(book.Review.Title).Append(": ").Append(book.Review.Url).Append("\n\n");
         text.Append(cut >= 0 ? procedure[..cut].TrimEnd() : procedure).Append("\n\n");
-        text.Append("---\n\nNext: entry_rules with the entry's meta.json, then profile for each profile in its tests.\n\n");
+        text.Append("Next: entry_rules with the entry's meta.json.\n");
 
-        return Footer(text, book);
+        return text.ToString();
     }
 
     [Tool(ReadOnly = true, Idempotent = true)]
-    [Summary("Every rule that binds an entry, worked out from its meta.json: what it declares, the problems in the file and what else to check, the rules of its type and mode, and the rule of each profile it subscribes to.")]
+    [Summary("Call it once per entry, with its meta.json: the checklist.")]
     public async ValueTask<string> EntryRules([Summary("The entry's frameworks/<name>/meta.json, as it is in the pull request"), MaxLength(65536)] string meta)
     {
         var book = await rulebook.GetAsync();
@@ -189,8 +215,8 @@ public sealed class ReviewTools(Rulebook rulebook)
 
             var text = new StringBuilder();
 
-            text.Append("# ").Append(entry.Name ?? "(no display_name)").Append(": the rules that bind it\n\n");
-            text.Append(entry.Describe(book)).Append("\n\n");
+            text.Append("# ").Append(entry.Name ?? "(no display_name)").Append(": ").Append(entry.Describe(book))
+                .Append(" (rules of commit ").Append(book.ShortCommit).Append(")\n\n");
 
             text.Append("## Problems in meta.json\n\n");
 
@@ -207,66 +233,17 @@ public sealed class ReviewTools(Rulebook rulebook)
             text.Append("- Whether its type, mode and completeness fit the code: the first check of the review.\n");
             AppendFindings(text, checks, book);
 
-            text.Append("## The rules of its type and mode\n\n");
+            AppendChecklist(text, entry, book);
+            AppendBoxes(text, entry, book);
 
-            foreach (var page in book.Pages.Where(p => entry.IsBoundBy(p, book)))
-            {
-                text.Append("### ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append(")\n\n");
+            text.Append("## Verdict\n\n").Append(Verdict);
 
-                if (page.Index)
-                {
-                    // a page of reference: what it holds, to read where the review needs it
-                    text.Append("Reference, read with rule(id) where the review needs it: ").Append(page.Url).Append("\n\n");
-
-                    foreach (var rule in page.Rules)
-                    {
-                        text.Append("- `").Append(rule.Id).Append("`: ").Append(rule.Title).Append('\n');
-                    }
-
-                    text.Append('\n');
-                    continue;
-                }
-
-                foreach (var rule in page.Rules)
-                {
-                    AppendRule(text, rule, 2);
-                }
-            }
-
-            text.Append("## The rule of each profile\n\n");
-
-            if (entry.Tests.Count == 0)
-            {
-                text.Append("It subscribes to no profile.\n\n");
-            }
-
-            foreach (var test in entry.Tests)
-            {
-                if (book.Profiles.FirstOrDefault(p => p.Id == test) is not { } profile)
-                {
-                    continue;
-                }
-
-                AppendBindingRule(text, profile, entry, book);
-
-                if (entry.ScoringNote(profile, book) is { } note)
-                {
-                    text.Append(note).Append("\n\n");
-                }
-            }
-
-            // h1 and h2 run their suites against /spec; h3 and ws need no route of the entry's
-            if (entry.Spec.Any(s => s is "h1" or "h2"))
-            {
-                AppendBindingRule(text, book.Spec, entry, book);
-            }
-
-            return Footer(text, book);
+            return text.ToString();
         }
     }
 
     [Tool(ReadOnly = true, Idempotent = true)]
-    [Summary("One test profile in full: its rules for each type and mode, its contract (endpoints, request and response, parameters) and what validation checks.")]
+    [Summary("Call it only for a profile whose contract is in doubt, or whose code the pull request adds or changes.")]
     public async ValueTask<string> Profile([Summary("The profile's id, as meta.json lists it in tests: json-tls, static-h2, async-db ... - or spec, for the /spec route the compliance suites run against"), MaxLength(512)] string name)
     {
         var book = await rulebook.GetAsync();
@@ -276,26 +253,48 @@ public sealed class ReviewTools(Rulebook rulebook)
 
         var text = new StringBuilder();
 
-        text.Append("# ").Append(profile.Label).Append(" (`").Append(profile.Id).Append("`), ").Append(profile.Category).Append("\n\n");
+        text.Append("# ").Append(profile.Label).Append(" (`").Append(profile.Id).Append("`), ").Append(profile.Category)
+            .Append(": counted for ").Append(Leagues(profile)).Append("\n\n");
         text.Append(profile.Blurb).Append("\n\n");
-        text.Append("Counted in the composite of: ").Append(Leagues(profile)).Append(".\n\n");
 
         text.Append("## Rules by type and mode\n\n");
         AppendTypeRules(text, profile);
 
-        text.Append("## Implementation guidelines\n\n").Append(profile.Url).Append("\n\n").Append(profile.Implementation).Append("\n\n");
+        text.Append("## Implementation guidelines: ").Append(profile.Url).Append("\n\n");
 
-        if (!string.IsNullOrEmpty(profile.Validation))
+        foreach (var section in profile.Sections.Where(s => s.Page == "implementation" && s.Contract))
         {
-            text.Append("## Validation\n\n").Append(profile.ValidationUrl).Append("\n\n").Append(profile.Validation).Append("\n\n");
+            text.Append(Demote(section.Markdown, 1)).Append("\n\n");
         }
 
-        return Footer(text, book);
+        var validation = profile.Sections.Where(s => s.Page == "validation").ToList();
+
+        if (validation.Count > 0)
+        {
+            text.Append("## Validation: ").Append(profile.ValidationUrl).Append("\n\n");
+
+            // a check is a heading with none below it
+            var named = validation.Where((s, i) => s.Level > 0 && s.Contract && !(i + 1 < validation.Count && validation[i + 1].Level > s.Level))
+                                  .Select(s => "#" + s.Anchor)
+                                  .ToList();
+
+            if (named.Count > 0)
+            {
+                text.Append("Checks, each read with rule(\"<this link>#<anchor>\"): ").Append(string.Join(", ", named)).Append(".\n");
+            }
+            else
+            {
+                // a page without headings: what it opens with
+                text.Append(validation[0].Markdown.Split("\n\n")[0]).Append('\n');
+            }
+        }
+
+        return text.ToString();
     }
 
     [Tool(ReadOnly = true, Idempotent = true)]
-    [Summary("One rule in full, by the id the other tools give it (standard#use-framework-level-apis) or a link on this site. A page's key (standard, all-entries) gives the whole page; a profile's id, or a link to its pages, its rules by type and mode.")]
-    public async ValueTask<string> Rule([Summary("A rule's id or link, a page's key, or a profile's id"), MaxLength(512)] string id)
+    [Summary("Call it for a rule's full text, to settle or cite a check.")]
+    public async ValueTask<string> Rule([Summary("A rule's id or link as entry_rules gives it (standard#use-framework-level-apis), a page's key (all-entries), a profile's id for its box (json, or json#tuned for one line), or a link into a profile's pages"), MaxLength(512)] string id)
     {
         var book = await rulebook.GetAsync();
 
@@ -306,25 +305,30 @@ public sealed class ReviewTools(Rulebook rulebook)
             throw new ProviderException(ResponseStatus.BadRequest, "Give a rule's id or link, a page's key, or a profile's id.");
         }
 
-        var text = new StringBuilder();
-
         if (wanted.Contains("://", StringComparison.Ordinal) || wanted.StartsWith('/'))
         {
             var (page, anchor) = book.Split(wanted);
 
             if (book.Pages.FirstOrDefault(p => book.Split(p.Url).Page == page) is { } rulePage)
             {
-                if (rulePage.Rules.FirstOrDefault(r => anchor.Length > 0 && book.Split(r.Url).Anchor == anchor) is { } section)
+                if (rulePage.Rules.FirstOrDefault(r => anchor.Length > 0 && r.Anchor == anchor) is { } section)
                 {
-                    return AppendFound(text, rulePage, section, book);
+                    return Found(rulePage, section);
                 }
 
-                return AppendPage(text, rulePage, book, anchor.Length > 0 ? $"It has no rule at #{anchor}, so here is the whole page.\n\n" : "");
+                return WholePage(rulePage, anchor.Length > 0 ? $"It has no rule at #{anchor}, so here is the whole page.\n\n" : "");
             }
 
             if (book.Find(wanted) is { } linked)
             {
-                return AppendProfile(text, linked, null, book);
+                var on = book.Split(linked.Url).Page == page ? "implementation" : "validation";
+
+                if (anchor.Length > 0 && linked.Sections.Any(s => s.Page == on && s.Anchor == anchor))
+                {
+                    return Section(linked, on, anchor);
+                }
+
+                return Box(linked, null, anchor.Length > 0 ? $"Its page has no section #{anchor}, so here is its box.\n\n" : "");
             }
         }
         else
@@ -333,12 +337,12 @@ public sealed class ReviewTools(Rulebook rulebook)
             {
                 if (page.Key == wanted)
                 {
-                    return AppendPage(text, page, book, "");
+                    return WholePage(page, "");
                 }
 
                 if (page.Rules.FirstOrDefault(r => r.Id == wanted) is { } section)
                 {
-                    return AppendFound(text, page, section, book);
+                    return Found(page, section);
                 }
             }
 
@@ -346,7 +350,23 @@ public sealed class ReviewTools(Rulebook rulebook)
 
             if (book.Find(parts[0]) is { } profile)
             {
-                return AppendProfile(text, profile, parts.Length == 2 ? parts[1] : null, book);
+                if (parts.Length == 1)
+                {
+                    return Box(profile, null, "");
+                }
+
+                if (profile.Rules.ContainsKey(parts[1]))
+                {
+                    return Box(profile, parts[1], "");
+                }
+
+                // a section by its anchor, its Implementation Guidelines' before its Validation's
+                if (profile.Sections.FirstOrDefault(s => s.Anchor == parts[1]) is { } part)
+                {
+                    return Section(profile, part.Page, part.Anchor);
+                }
+
+                return Box(profile, null, $"Its box has no {parts[1]} line and its pages no such section, so here is its box.\n\n");
             }
         }
 
@@ -362,31 +382,25 @@ public sealed class ReviewTools(Rulebook rulebook)
     }
 
     [Tool(ReadOnly = true, Idempotent = true)]
-    [Summary("Finds the rules and profile pages that hold every word of a query (case ignored, each word as a word of its own or with a short ending), best matches first, each with its id and link.")]
-    public async ValueTask<string> SearchRules([Summary("Words to look for, such as: cache static disk"), MaxLength(200)] string query)
+    [Summary("Call it for a pattern no rule of the checklist covers.")]
+    public async ValueTask<string> SearchRules([Summary("Words a rule holds, every one of them, such as: cache static disk"), MaxLength(200)] string query)
     {
         var book = await rulebook.GetAsync();
 
-        var words = query.ToLowerInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
+        var words = query.ToLowerInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(Stem).Distinct().ToArray();
 
         if (words.Length == 0)
         {
             throw new ProviderException(ResponseStatus.BadRequest, "Give at least one word to look for.");
         }
 
-        // a profile page shared by two profiles (gRPC's) is one document, under the first of them
-        var profiles = book.AllProfiles.GroupBy(p => p.Url).Select(g => g.First());
-
-        var documents = book.Pages.SelectMany(p => p.Rules.Select(r => (Id: r.Id, r.Title, r.Url, Body: r.Markdown, How: "rule")))
-                            .Concat(profiles.Select(p => (Id: p.Id, Title: p.Label + " profile", p.Url,
-                                                          Body: string.Join("\n", p.Rules.Values) + "\n" + p.Implementation + "\n" + p.Validation, How: "profile")));
-
-        var hits = documents.Select(d => (Document: d, Score: Score(d.Title, d.Body, words)))
-                            .Where(h => h.Score > 0)
-                            .OrderByDescending(h => h.Score)
-                            .ThenBy(h => h.Document.Id, StringComparer.Ordinal)
-                            .Take(MaxResults)
-                            .ToList();
+        var hits = Documents(book).Select((d, order) => (Document: d, Order: order, Score: Score(d.Title + " " + d.Id, LinkTarget.Replace(d.Body, "]"), words)))
+                                  .Where(h => h.Score > 0)
+                                  .OrderBy(h => h.Document.Rank)
+                                  .ThenByDescending(h => h.Score)
+                                  .ThenBy(h => h.Order)
+                                  .Take(MaxResults)
+                                  .ToList();
 
         var text = new StringBuilder();
 
@@ -394,19 +408,57 @@ public sealed class ReviewTools(Rulebook rulebook)
 
         if (hits.Count == 0)
         {
-            text.Append("Nothing holds every one of these words. Try fewer, or other words for the same thing.\n\n");
+            text.Append("Nothing holds every one of these words. Try fewer, or other words for the same thing.\n");
+            return text.ToString();
         }
 
-        foreach (var (document, _) in hits)
+        text.Append("The rules that bind come first, then the profiles' pages and the pages of reference; rule(id) reads one.\n\n");
+
+        foreach (var (document, _, _) in hits)
         {
-            text.Append("- `").Append(document.Id).Append("`: ").Append(document.Title).Append(", ").Append(document.Url).Append('\n');
-            text.Append("  ").Append(Snippet(document.Body, words[0])).Append('\n');
-            text.Append("  Read it with ").Append(document.How).Append("(\"").Append(document.Id).Append("\").\n");
+            text.Append("- `").Append(document.Id).Append("`: ").Append(document.Title).Append('\n');
         }
 
-        text.Append('\n');
+        return text.ToString();
+    }
 
-        return Footer(text, book);
+    /// <summary>Something search_rules looks in: Rank 0 binds, 1 is a profile's contract, 2 a page of reference.</summary>
+    private sealed record Document(string Id, string Title, string Body, int Rank);
+
+    /// <summary>
+    /// The rules, every line of every profile's box under the type it binds, the sections of every profile's contract, and the
+    /// pages of reference. Validation says how a rule is tested, and its words would bury the rule, so it is left out.
+    /// </summary>
+    private static IEnumerable<Document> Documents(Book book)
+    {
+        foreach (var rule in book.Pages.Where(p => !p.Index).SelectMany(p => p.Rules))
+        {
+            yield return new(rule.Id, rule.Title, rule.Markdown, 0);
+        }
+
+        // a profile page shared by two profiles (gRPC's) is one document, under the first of them
+        var profiles = book.AllProfiles.GroupBy(p => p.Url).Select(g => g.First()).ToList();
+
+        foreach (var profile in profiles)
+        {
+            foreach (var (key, line) in profile.Rules)
+            {
+                yield return new($"{profile.Id}#{key}", $"{profile.Label} box: {key}", line, 0);
+            }
+        }
+
+        foreach (var profile in profiles)
+        {
+            foreach (var section in profile.Sections.Where(s => s.Page == "implementation" && s.Contract && s.Level > 0))
+            {
+                yield return new($"{profile.Id}#{section.Anchor}", $"{profile.Label}: {section.Title}", section.Markdown, 1);
+            }
+        }
+
+        foreach (var rule in book.Pages.Where(p => p.Index).SelectMany(p => p.Rules))
+        {
+            yield return new(rule.Id, rule.Title, rule.Markdown, 2);
+        }
     }
 
     /// <summary>Every word must be there, at the start of a word; a hit in the title counts ten, the body's count up to <see cref="MaxBodyHits"/>.</summary>
@@ -430,8 +482,15 @@ public sealed class ReviewTools(Rulebook rulebook)
         return score;
     }
 
+    /// <summary>A word without the ending -ing, -ed or -s, so that "streaming" finds "streamed" and "caches" finds "cache".</summary>
+    private static string Stem(string word)
+        => word.Length > 5 && word.EndsWith("ing", StringComparison.Ordinal) ? word[..^3]
+           : word.Length > 4 && word.EndsWith("ed", StringComparison.Ordinal) ? word[..^2]
+           : word.Length > 3 && word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal) ? word[..^1]
+           : word;
+
     /// <summary>How often the text holds the word as a word of its own, or with a short ending: "cache" counts in
-    /// "caches" and "cached", "spec" in "/spec" but not in "specific".</summary>
+    /// "caches" and "cached", "spec" in "/spec" but not in "specific", "json" in "JSON" but not in "meta.json".</summary>
     private static int Count(string text, string word)
     {
         const int MaxEnding = 3;
@@ -440,7 +499,7 @@ public sealed class ReviewTools(Rulebook rulebook)
 
         for (var at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(word, at + word.Length, StringComparison.OrdinalIgnoreCase))
         {
-            if (at > 0 && char.IsLetterOrDigit(text[at - 1]))
+            if (at > 0 && (char.IsLetterOrDigit(text[at - 1]) || (text[at - 1] == '.' && at > 1 && char.IsLetterOrDigit(text[at - 2]))))
             {
                 continue;
             }
@@ -462,17 +521,6 @@ public sealed class ReviewTools(Rulebook rulebook)
         return count;
     }
 
-    private static string Snippet(string body, string word)
-    {
-        var at = Math.Max(body.IndexOf(word, StringComparison.OrdinalIgnoreCase), 0);
-        var start = Math.Max(at - 80, 0);
-        var length = Math.Min(220, body.Length - start);
-
-        var snippet = body.Substring(start, length).ReplaceLineEndings(" ").Trim();
-
-        return (start > 0 ? "..." : "") + snippet + (start + length < body.Length ? "..." : "");
-    }
-
     private static void AppendFindings(StringBuilder text, List<Finding> findings, Book book)
     {
         foreach (var finding in findings)
@@ -490,87 +538,189 @@ public sealed class ReviewTools(Rulebook rulebook)
         text.Append('\n');
     }
 
-    private static string AppendPage(StringBuilder text, RulePage page, Book book, string note)
+    /// <summary>Every rule that binds the entry, as the sentence it opens with, under its page's link; the pages of reference by their anchors.</summary>
+    private static void AppendChecklist(StringBuilder text, Declared entry, Book book)
     {
-        text.Append("# ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append(")\n\n").Append(note);
+        text.Append("## Rules\n\nA rule's link is its page's with its #anchor; rule(id) gives its full text.\n\n");
+
+        var reference = new List<RulePage>();
+
+        foreach (var page in book.Pages.Where(p => entry.IsBoundBy(p, book)))
+        {
+            if (page.Index)
+            {
+                reference.Add(page);
+                continue;
+            }
+
+            text.Append("### ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append("): ").Append(page.Url).Append("\n\n");
+
+            foreach (var rule in page.Rules)
+            {
+                // the text above the first heading is the page's own, cited by the page's link
+                text.Append(rule.Anchor.Length > 0 ? $"- #{rule.Anchor}: " : "").Append(rule.Check ?? rule.Title).Append('\n');
+            }
+
+            text.Append('\n');
+        }
+
+        if (reference.Count > 0)
+        {
+            text.Append("Reference, for rule(id) where the review needs it: ")
+                .Append(string.Join("; ", reference.Select(p => $"{p.Key} ({string.Join(", ", p.Rules.Where(r => r.Anchor.Length > 0).Select(r => "#" + r.Anchor))})")))
+                .Append(".\n\n");
+        }
+    }
+
+    /// <summary>The entry's rule on each profile it runs, from the profile's box, and on the /spec route where its h1 or h2 suite runs against it.</summary>
+    private static void AppendBoxes(StringBuilder text, Declared entry, Book book)
+    {
+        var key = entry.RuleKey(book);
+
+        var profiles = entry.Tests.Select(t => book.Profiles.First(p => p.Id == t)).ToList();
+
+        // h1 and h2 run their suites against /spec; h3 and ws need no route of the entry's
+        if (entry.Spec.Any(s => s is "h1" or "h2"))
+        {
+            profiles.Add(book.Spec);
+        }
+
+        text.Append("## Its rule on each profile\n\n");
+
+        if (profiles.Count == 0)
+        {
+            text.Append("It runs no profile.\n\n");
+            return;
+        }
+
+        text.Append(key switch
+        {
+            "tuned" => "A tuned entry's code is bound by each box's Standard line, its configuration by the Tuned line. ",
+            "infrastructure" => "Where a box has no infrastructure line, its engine line binds. ",
+            _ => ""
+        });
+
+        text.Append("A box sits atop its profile's Implementation Guidelines: rule(\"<profile>#").Append(key ?? "standard").Append("\") gives its link, profile(<profile>) the contract.\n\n");
+
+        // a line two profiles share (the gRPC pair, static-h2 and static-h3) is printed once, under both
+        var lines = new List<(List<string> Ids, string Line)>();
+
+        foreach (var profile in profiles)
+        {
+            var line = BoxLine(profile, entry, key, book);
+
+            if (lines.FirstOrDefault(l => l.Line == line) is { Ids: { } ids })
+            {
+                ids.Add(profile.Id);
+            }
+            else
+            {
+                lines.Add(([profile.Id], line));
+            }
+        }
+
+        foreach (var (ids, line) in lines)
+        {
+            text.Append("- ").Append(string.Join(", ", ids.Select(i => $"`{i}`"))).Append(line);
+        }
+
+        text.Append('\n');
+    }
+
+    /// <summary>What follows a profile's id in the checklist: why it does not count, where it does not, and the line of its box that binds the entry.</summary>
+    private static string BoxLine(ProfileRules profile, Declared entry, string key, Book book)
+    {
+        var text = new StringBuilder();
+
+        if (profile.Id == book.Spec.Id)
+        {
+            text.Append(" (the /spec route its compliance suites run against)");
+        }
+        else if (entry.ScoringNote(profile, book) is { } note)
+        {
+            text.Append(" (").Append(note).Append(')');
+        }
+
+        // a profile without an infrastructure rule binds infrastructure by its engine rule (infrastructure.md)
+        var bound = key == "infrastructure" && !profile.Rules.ContainsKey(key) ? "engine" : key;
+
+        if (bound == null || !profile.Rules.TryGetValue(bound, out var rule))
+        {
+            text.Append(": no line for ").Append(entry.Type ?? "this type").Append(" entries; the rules above apply.\n");
+        }
+        else if (bound == "tuned" && profile.Rules.TryGetValue("standard", out var code))
+        {
+            // a tuned entry's implementation is Standard's; its tuned rule adds only configuration (tuned.md)
+            text.Append(":\n  - Standard: ").Append(code).Append("\n  - Tuned: ").Append(rule).Append('\n');
+        }
+        else
+        {
+            text.Append(bound != key ? " (its engine line)" : "").Append(": ").Append(rule).Append('\n');
+        }
+
+        return text.ToString();
+    }
+
+    private static string WholePage(RulePage page, string note)
+    {
+        var text = new StringBuilder();
+
+        text.Append("# ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append("): ").Append(page.Url).Append("\n\n").Append(note);
 
         foreach (var rule in page.Rules)
         {
-            AppendRule(text, rule);
+            // each heading with the id that cites it
+            var end = rule.Markdown.IndexOf('\n');
+
+            text.Append(rule.Anchor.Length == 0 ? rule.Markdown
+                        : end < 0 ? $"{rule.Markdown} (`{rule.Id}`)"
+                        : $"{rule.Markdown[..end]} (`{rule.Id}`){rule.Markdown[end..]}").Append("\n\n");
         }
 
-        return Footer(text, book);
+        return text.ToString();
     }
 
-    private static string AppendFound(StringBuilder text, RulePage page, RuleSection section, Book book)
+    private static string Found(RulePage page, RuleSection rule)
+        => $"From {page.Title} ({ScopeLabel(page.Scope)}): `{rule.Id}`, {rule.Url}\n\n{rule.Markdown}\n";
+
+    /// <summary>A profile's box: the line of one type where the key names one, else every line.</summary>
+    private static string Box(ProfileRules profile, string key, string note)
     {
-        text.Append("From ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append(")\n\n");
+        var text = new StringBuilder();
 
-        AppendRule(text, section);
+        text.Append("# ").Append(profile.Label).Append(" (`").Append(profile.Id).Append("`), its box: ").Append(profile.Url).Append("\n\n").Append(note);
 
-        return Footer(text, book);
-    }
-
-    /// <summary>A profile's rules: one of its box, where the key names one, else every rule of it.</summary>
-    private static string AppendProfile(StringBuilder text, ProfileRules profile, string key, Book book)
-    {
-        text.Append("# ").Append(profile.Label).Append(" (`").Append(profile.Id).Append("`)\n\n").Append(profile.Url).Append("\n\n");
-
-        if (key != null && profile.Rules.TryGetValue(key, out var rule))
+        if (key != null)
         {
-            text.Append("**").Append(Capitalize(key)).Append(":** ").Append(rule).Append("\n\n");
+            text.Append("**").Append(Capitalize(key)).Append(":** ").Append(profile.Rules[key]).Append('\n');
         }
         else
         {
             AppendTypeRules(text, profile);
         }
 
-        text.Append("Its contract and what validation checks: profile(\"").Append(profile.Id).Append("\").\n\n");
-
-        return Footer(text, book);
+        return text.ToString();
     }
 
-    /// <summary>A profile's heading and the rule of its box that binds the entry, with a pointer to its contract.</summary>
-    private static void AppendBindingRule(StringBuilder text, ProfileRules profile, Declared entry, Book book)
+    /// <summary>A section of a profile's page, with the sections below its heading.</summary>
+    private static string Section(ProfileRules profile, string page, string anchor)
     {
-        text.Append("### ").Append(profile.Label).Append(" (`").Append(profile.Id).Append("`)\n\n");
-        text.Append(profile.Url).Append("\n\n");
+        var sections = profile.Sections.Where(s => s.Page == page).ToList();
+        var at = sections.FindIndex(s => s.Anchor == anchor);
 
-        var key = entry.RuleKey(book);
+        var text = new StringBuilder();
 
-        // a profile without an infrastructure rule binds infrastructure by its engine rule (infrastructure.md)
-        var why = "";
+        text.Append("From ").Append(profile.Label).Append(" (`").Append(profile.Id).Append("`), ")
+            .Append(page == "validation" ? "Validation" : "Implementation guidelines").Append(": ").Append(sections[at].Url).Append("\n\n");
 
-        if (key == "infrastructure" && !profile.Rules.ContainsKey(key))
+        text.Append(sections[at].Markdown).Append('\n');
+
+        for (var i = at + 1; i < sections.Count && sections[i].Level > sections[at].Level; i++)
         {
-            key = "engine";
-            why = " (this profile has no infrastructure rule, so its engine rule binds)";
+            text.Append('\n').Append(sections[i].Markdown).Append('\n');
         }
 
-        // a tuned entry's implementation is Standard's; its tuned rule adds only configuration (tuned.md)
-        if (key == "tuned" && profile.Rules.TryGetValue("standard", out var implementation))
-        {
-            text.Append("**Standard (binds a tuned entry's implementation too):** ").Append(implementation).Append("\n\n");
-            why = " (the configuration it may change)";
-        }
-
-        if (key != null && profile.Rules.TryGetValue(key, out var rule))
-        {
-            text.Append("**").Append(Capitalize(key)).Append(why).Append(":** ").Append(rule).Append("\n\n");
-        }
-        else
-        {
-            text.Append("This profile states no rule for ").Append(key ?? entry.Type ?? "this type").Append(" entries: the rules above still apply.\n\n");
-        }
-
-        text.Append("Its contract and what validation checks: profile(\"").Append(profile.Id).Append("\").\n\n");
-    }
-
-    /// <summary>A rule under its id and link; its headings pushed down by the levels it sits below.</summary>
-    private static void AppendRule(StringBuilder text, RuleSection rule, int below = 0)
-    {
-        text.Append("---\n\n**Rule** `").Append(rule.Id).Append("`: ").Append(rule.Url).Append("\n\n");
-        text.Append(below > 0 ? Demote(rule.Markdown, below) : rule.Markdown).Append("\n\n");
+        return text.ToString();
     }
 
     /// <summary>Every heading outside fenced code made smaller by the given levels, to h6 at most.</summary>
@@ -635,7 +785,7 @@ public sealed class ReviewTools(Rulebook rulebook)
     {
         "all" => "every entry",
         "framework" => "framework entries",
-        "standard" => "framework entries in standard mode",
+        "standard" => "framework entries; a tuned entry's code too",
         "tuned" => "framework entries in tuned mode",
         "engine" => "engine entries",
         "infrastructure" => "infrastructure entries",
@@ -643,16 +793,6 @@ public sealed class ReviewTools(Rulebook rulebook)
     };
 
     private static string Capitalize(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
-
-    private static string Article(string word) => word.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(word[0])) ? "an" : "a";
-
-    private static string Footer(StringBuilder text, Book book)
-    {
-        text.Append("Rules as published from commit ").Append(book.Commit.Length > 12 ? book.Commit[..12] : book.Commit)
-            .Append(" of github.com/http-arena/HttpArena, at ").Append(book.Site).Append("/docs/. Cite every finding by its rule's link.\n");
-
-        return text.ToString();
-    }
 }
 
 /// <summary>What an entry's meta.json declares, read leniently: whatever is wrong with the file becomes a finding.</summary>
@@ -853,8 +993,10 @@ public sealed class Declared
         if (Owner(root) is { } owner && root.TryGetProperty("maintainers", out var named) && named.ValueKind == JsonValueKind.Array &&
             named.EnumerateArray().Any(m => m.ValueKind == JsonValueKind.String && string.Equals(m.GetString(), owner, StringComparison.OrdinalIgnoreCase)))
         {
-            checks.Add(new($"`maintainers` includes {owner}, who owns `repo`: the framework's own author submits it. Settings documented only lately, and libraries the framework recommends, deserve a closer look.",
-                           entry.IsBoundBy("standard", book) ? "standard#settings-must-be-production-documented" : null));
+            checks.Add(entry.IsBoundBy("standard", book)
+                           ? new($"`maintainers` includes {owner}, who owns `repo`: the framework's own author submits it. Read the dependency manifest: a library by the framework's own authors counts only if it is well-established on its own.",
+                                 "standard#use-standard-libraries-and-drivers")
+                           : new($"`maintainers` includes {owner}, who owns `repo`: the server's own author submits it."));
         }
 
         if (root.TryGetProperty("maintainers", out var maintainers) && (maintainers.ValueKind != JsonValueKind.Array || maintainers.GetArrayLength() == 0))
@@ -865,20 +1007,17 @@ public sealed class Declared
         return entry;
     }
 
+    /// <summary>Its type, and for a framework its tier and mode, as the rules read them.</summary>
     public string Describe(Book book)
     {
         var what = Type switch
         {
-            null => "An entry of no valid type",
-            _ when book.Meta.FrameworkTypes.Contains(Type) => $"{Capital(Article(Type))} {Type} framework entry in {(Mode is "tuned" ? "tuned" : "standard")} mode",
-            _ => $"{Capital(Article(Type))} {Type} entry"
+            null => "no valid type",
+            _ when book.Meta.FrameworkTypes.Contains(Type) => $"framework entry, {Type} tier, {(Mode is "tuned" ? "tuned" : "standard")} mode",
+            _ => $"{Type} entry"
         };
 
-        var on = string.Join(" on ", new[] { Language, Engine }.Where(s => !string.IsNullOrEmpty(s)));
-
-        return what + (on.Length > 0 ? $", {on}" : "") + $". It subscribes to {Tests.Count} profile{(Tests.Count == 1 ? "" : "s")}" +
-               (Tests.Count > 0 ? $": {string.Join(", ", Tests)}" : "") + "." +
-               (Enabled ? "" : " It is disabled.");
+        return what + (Enabled ? "" : ", disabled");
     }
 
     /// <summary>Whether a page binds the entry: by its scope, and where it names profiles, only an entry running one of them.</summary>
@@ -928,10 +1067,10 @@ public sealed class Declared
 
         if (!counted)
         {
-            return "Not counted in this entry's composite: the profile is reference only for its league.";
+            return "not counted: reference only for its league";
         }
 
-        return profile.New ? "Not counted yet: the profile is new, at weight 0, and counts once its weight is set." : null;
+        return profile.New ? "not counted yet: new, at weight 0" : null;
     }
 
     /// <summary>The owner of a github.com `repo`, null for anything else.</summary>
@@ -957,8 +1096,6 @@ public sealed class Declared
     }
 
     private static string Article(string word) => word.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(word[0])) ? "an" : "a";
-
-    private static string Capital(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
 
     private static string Text(JsonElement root, string key, List<Finding> problems)
     {

@@ -141,7 +141,8 @@ votes. Nobody signs in, and nothing about a voter is kept:
 (`Review.cs`). It holds no rule of its own. `scripts/gen_leaderboard_data.py` writes `rules.json`
 into the site from the Knowledge Base: each page that says `rules: <scope>` in its front matter,
 cut at its `##` headings with each section one rule, named `<page>#<heading id>` after the anchor
-it has on the site; every profile's type-rules box, Implementation Guidelines and Validation page;
+it has on the site, and with the sentence the section opens with; every profile's type-rules box,
+and its Implementation Guidelines and Validation page cut at their `##` and `###` headings;
 `add-framework/reviewing/`, the procedure; and the fields `meta.json` may hold. A rule therefore
 changes in the docs, in a pull request to the repository, and reaches agents with the next publish
 of the site, like any page: no version of this lambda is saved for it. What an agent applies is
@@ -149,11 +150,42 @@ what an author reads.
 
 `rules.json` is read once per publish that changes it. The parsed book is kept with the SHA-256 of
 the file it was read from, and read again when a call finds the site holding other content at that
-path; the file is about 330 KB.
-The tools answer in Markdown: the rules as the docs state them, each under its id and its link, so
-a finding can cite it. `entry_rules` reads an entry's `meta.json` leniently, turns whatever is
-wrong with the file into a finding instead of an error, and picks the pages by scope: `all` binds
-every entry, `framework` the three tiers, `standard` and `tuned` a framework of that mode (a
-framework without a valid mode is read as standard, as the board reads it), `engine` and
-`infrastructure` their own type. Every tool only reads, so there is nothing to sign in for.
+path; the file is about 430 KB. `entry_rules` reads an entry's `meta.json` leniently, turns whatever
+is wrong with the file into a finding instead of an error, and picks the pages by scope: `all` binds
+every entry, `framework` the three tiers, `standard` every framework (a tuned entry's code is
+Standard's) and `tuned` a framework in tuned mode (a framework without a valid mode is read as
+standard, as the board reads it), `engine` and `infrastructure` their own type. Every tool only
+reads, so there is nothing to sign in for.
 
+## The answers are a checklist; the full text is a call away
+
+An agent pays for every word a tool answers, and an answer it has to wade through is one it reads
+less well. Printing every page that binds an entry, and the whole of every profile it runs, cost a
+review of the entry with the most profiles some 77k tokens before a line of its code was read, of
+which the rule text that decided the review was under 1k. So:
+
+- **`entry_rules` is the checklist.** A header names the entry, its type, tier and mode and the
+  commit the rules are from, once. Then the problems in `meta.json` and what else to check; each
+  page that binds the entry under its link, once, with a line per rule: the sentence the rule opens
+  with. The docs keep to that convention - a rule section opens with its rule - and the generator's
+  tests hold them to it (`test_every_binding_rule_opens_with_its_rule`). A page of reference is
+  named with its anchors. Then the entry's line of each profile's box, as the docs state it - a line
+  two profiles share once, under both - and a verdict template, the finding kinds of the reviewing
+  page.
+- **The full text is on demand.** `rule(id)` answers one rule, a page, a box or one line of it, or a
+  section of a profile's page by its link. `profile` is for a profile whose code the pull request
+  changes or whose contract is in doubt: its box, its contract without the sections on how it is run
+  and scored (`PROFILE_RUN_SECTIONS` in the generator), and its validation checks by name, each read
+  with `rule`.
+- **`search_rules` answers a line per hit**, at most 30: the rules and the box lines first - a box
+  line under its type's name, so that "json tuned" finds it - then the sections of the profiles'
+  contracts, then the pages of reference. Validation is not searched (it says how a rule is tested,
+  and its words buried the rules), nor where links go, and a word matches its other forms
+  (-ing, -ed, -s).
+- **Said once.** The server's instructions say what to call when and to cite every finding by its
+  rule's link; the tools' descriptions say when to call each, and no answer carries a footer.
+
+`tests/mcp.mjs` holds the two biggest answers to a budget: the checklist of an entry running
+nearly every profile, and `profile("json")`. The fields the checklist reads have defaults, so the
+code, which a publish saves before it sends the site, still answers from the `rules.json` before
+it, with titles for the rules' lines, until the site arrives.

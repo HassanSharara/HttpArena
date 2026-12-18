@@ -10,7 +10,7 @@ These rules bind every entry: frameworks in either mode, engines and infrastruct
 
 ## Build from pinned sources
 
-Everything the image is built from is named, so that building it again measures the same code.
+Nothing the image is built from is unpinned: the framework, every library and every image are pinned, so that building it again measures the same code.
 
 - The framework and every library the entry uses are pinned, the libraries they pull in included: an exact version in the manifest, a version range with the lockfile committed beside it, a constraints file, or a git tag or full commit hash.
 - A branch (`main`, `master`, a release branch), a git clone without a ref, `latest`, and a range such as `^1.8`, `~2` or `*` with no lockfile are not pinned.
@@ -28,7 +28,7 @@ The code written for the benchmark - routes, handlers, templates, configuration,
 
 ## Read the inputs from the mounts
 
-The benchmark's inputs come from the runner at run time, never from the image:
+The benchmark's inputs come from the runner at run time, never from the image: the dataset, the static files and the certificates from their mounts, and the database at `DATABASE_URL`.
 
 - `/data/dataset.json` is read from the mount when the server starts. It is not copied into the image or written into the source.
 - `/data/static/` is served from the mount. The [static file rules](/docs/add-framework/implementation-rules/static-files/) say what may sit in memory.

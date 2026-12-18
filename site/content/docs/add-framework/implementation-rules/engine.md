@@ -10,6 +10,8 @@ Engine entries (`type: engine`) are HTTP implementations that do not do the appl
 
 ## What qualifies as an engine
 
+Raw socket servers, direct io_uring or epoll servers, protocol hosts, runtimes' built-in servers, and would-be frameworks whose server, JSON or TLS is written for the entry are engines.
+
 - Raw TCP socket servers with custom HTTP parsing
 - Direct io_uring or epoll implementations
 - Application-server hosts, where your code is written against a protocol interface rather than the server's own API - a WSGI or ASGI server, a Rack handler
@@ -21,6 +23,8 @@ Engine entries (`type: engine`) are HTTP implementations that do not do the appl
 A server that routes requests, hands the handler the request already parsed and builds the response is a [framework](../frameworks/) entry, however young it is: its tier says how proven it is.
 
 ## Rules
+
+An engine meets each profile's contract in full and passes validation; only how it does so is free.
 
 - Must implement the endpoint spec correctly: a profile's contract binds an engine in full, and only how the engine meets it is free
 - Must pass the validation suite

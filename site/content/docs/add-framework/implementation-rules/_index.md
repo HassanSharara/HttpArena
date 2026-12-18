@@ -21,7 +21,7 @@ An entry follows the rules for [every entry](all-entries/), then the rules of it
 
 ## Deciding the type
 
-The type follows what the entry is, in this order:
+The type follows what the entry does, checked in this order: a released proxy or file server run from its own configuration is infrastructure, a server that leaves the application's HTTP work to it or has a server, JSON or TLS of its own is an engine, and one that does that work on published libraries is a framework.
 
 1. A released reverse proxy or static-file server, run from its own configuration, that answers the benchmark's endpoints only through modules loaded the way the server documents, is **infrastructure**. Endpoints written in a general scripting layer it embeds - Lua, PHP, mruby - make it something other than infrastructure, and rules 2 and 3 decide what.
 2. It is an **engine** if any of these holds:

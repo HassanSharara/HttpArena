@@ -11,7 +11,7 @@ These rules bind every entry on the static profiles - Static TLS, and Static ove
 
 ## The cache is the server's own, and follows the disk
 
-For the static file tests an entry may serve file contents out of memory. Caching is not the thing being excluded - the operating system caches these files anyway, and after the first read the bytes are in RAM whatever the entry does. Two things are required instead.
+An entry may serve file contents out of memory only from a cache that is the server's own and follows the disk. Caching is not the thing being excluded - the operating system caches these files anyway, and after the first read the bytes are in RAM whatever the entry does.
 
 **The cache must be the server's own.** For a framework entry that is the framework's documented static file handler; for an engine, the static file handling its published code provides. Whatever caching and invalidation that handler comes with is fine, as long as requests fill it and it follows the disk (below) - if it passes validation it counts, and what it does internally is its business. What is not allowed is a cache assembled in the entry: reading the directory into a map at startup, holding pre-loaded buffers, mapping the files by hand. Moving that code behind a function name does not change what a user of the server actually gets, and what a user gets is what these numbers are meant to report. Where the server has no static file handling, the entry reads the file from disk on each request.
 
@@ -23,7 +23,7 @@ Infrastructure entries (reverse proxies and static-file servers) are exempt from
 
 ## Pre-compressed files and compression
 
-Compression of static files is optional but recommended for better results. All static file requests include `Accept-Encoding: br;q=1, gzip;q=0.8` - entries that compress naturally benefit from reduced I/O.
+Every entry may serve the pre-compressed files beside the originals, and a framework entry compresses at run time only through the framework's standard middleware or static file handler. Compression is optional but recommended: all static file requests include `Accept-Encoding: br;q=1, gzip;q=0.8`, and entries that compress naturally benefit from reduced I/O.
 
 Pre-compressed files (`.gz`, `.br`) are available on disk alongside the originals, and **serving them is allowed for every entry type**. Use the server's own feature where it has one (e.g. Nginx `gzip_static`/`brotli_static`, ASP.NET `MapStaticAssets`, Hono `serveStatic({ precompressed: true })`); where it has none, select the variant in the entry off `Accept-Encoding`. Those bytes already exist on disk, so choosing one is a file read, not compression. The response must carry the original file's `Content-Type` and the matching `Content-Encoding`, and the variants follow the disk like the originals.
 

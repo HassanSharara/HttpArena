@@ -27,14 +27,19 @@
 - `tiers/` lists every framework entry that has a page, under its tier, with a button per tier.
 - Publishing the same commit twice changes nothing; a row the snapshot drops is removed, with a
   history entry that has no row.
-- `mcp` answers the Model Context Protocol as `http-arena`, with five read-only tools:
-  `review_guide` answers `add-framework/reviewing/`; `entry_rules` takes a `meta.json` and answers
-  the problems in it and every rule that binds the entry - the `all-entries` rules, its type's and
-  mode's, and each subscribed profile's rule for its type or mode, never another mode's; `profile`
-  answers a profile's rules, contract and validation; `rule` answers one rule by id or link, a page
-  by its key, a profile's rules by its id; `search_rules` finds the rules that hold every word of a
-  query. An unknown profile or rule, or a `meta.json` that is not JSON, answers an error that says
-  what there is.
+- `mcp` answers the Model Context Protocol as `http-arena`, with five read-only tools whose
+  descriptions say when to call them: `review_guide` answers `add-framework/reviewing/`;
+  `entry_rules` takes a `meta.json` and answers the checklist - the problems in it, and every rule
+  that binds the entry as a line under its page's link, once (the `all-entries` rules, its type's
+  and mode's), then its line of each subscribed profile's box, never another mode's, and a verdict
+  template; `profile` answers a profile's rules, contract and validation checks by name, without
+  the sections on how it is run; `rule` answers one rule by id or link, a page by its key, a
+  profile's box by its id, one line of it as `json#tuned`, and a section of a profile's page by its
+  link; `search_rules` answers a line per rule, box line or profile section that holds every word
+  of a query, the binding ones first, never validation. No answer has a footer, and the checklist
+  of an entry running nearly every profile stays under 20 KB, `profile("json")` under 10 KB. An
+  unknown profile or rule, or a `meta.json` that is not JSON, answers an error that says what
+  there is.
 
 ## Against any address: read only
 
