@@ -4,7 +4,6 @@ set -euo pipefail
 JAVA_OPTS=(
   -server
   -Xms4g
-  -Xmx6g
   -XX:+UseG1GC
   -XX:+AlwaysPreTouch
   --enable-native-access=ALL-UNNAMED
