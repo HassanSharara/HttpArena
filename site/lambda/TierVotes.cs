@@ -143,10 +143,8 @@ public sealed class TierVotes(Limits limits)
             return false;
         }
 
-        using var json = JsonDocument.Parse(meta);
-
         // an entry without a type is emerging, as on the board
-        var tier = json.RootElement.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String ? type.GetString() : "emerging";
+        var tier = Serializer.Json.Parse(meta)["type"]?.AsString() ?? "emerging";
 
         return Tiers.Contains(tier);
     }

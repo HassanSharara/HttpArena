@@ -187,22 +187,22 @@ public static class Planner
     }
 }
 
-/// <summary>A job's entries, kept as JSON in its row.</summary>
+/// <summary>A job's entries, kept as JSON in its row, camelCase as the platform's serializer writes it.</summary>
 public static class Units
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
-
     public static List<Unit> Read(string json)
     {
         try
         {
-            return JsonSerializer.Deserialize<List<Unit>>(string.IsNullOrEmpty(json) ? "[]" : json, Options) ?? [];
+            return Serializer.Json.Deserialize<List<Unit>>(string.IsNullOrEmpty(json) ? "[]" : json) ?? [];
         }
-        catch (JsonException)
+        catch (Exception e) when (e is not InvalidOperationException)
         {
+            // JSON that does not read as units, which the serializer says with a JsonException a lambda cannot
+            // name; an InvalidOperationException is the platform refusing the type or the size, and goes on up
             return [];
         }
     }
 
-    public static string Write(List<Unit> units) => JsonSerializer.Serialize(units ?? [], Options);
+    public static string Write(List<Unit> units) => Serializer.Json.Serialize(units ?? []);
 }

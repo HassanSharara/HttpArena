@@ -26,7 +26,7 @@ public static class Api
                                       .Authenticator((_, given) => ValueTask.FromResult<IUser>(Accepts(given) ? Workflow : null));
 
         var ingest = Inline.Create()
-                           .Post("publish", (Snapshot snapshot) => store.Publish(snapshot))
+                           .Post("publish", async (Stream body) => store.Publish(await ArenaStore.ReadAsync(body)))
                            .Get("site", () => site.Manifest())
                            .Put("site/:sha256", (string sha256, Stream body) => site.PutAsync(sha256, body))
                            .Post("site", (SiteUpload upload) => site.Publish(upload))

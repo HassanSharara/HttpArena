@@ -74,8 +74,19 @@ is left alone, a changed one gets a new `result_history` entry, and one the snap
 is removed and gets a history entry with no row. The same commit published twice with the same
 data adds nothing, so running the workflow again is harmless.
 
+The snapshot is read by the platform's `Serializer.Json` into the records of `Store.cs`: each
+entry's `meta.json`, each row and the benchmark machine become a `JsonData` of their own. The
+platform caps one parse at 100,000 nodes and a body at 16 MB, so the node cap applies to each row,
+not to the snapshot, which holds about 82,000 nodes and 1.6 MB in all; a single row of more nodes
+is refused with a 400. GenHTTP's own reader of a route's body does not know `JsonData`, so
+`api/ingest/publish` takes the body as a stream and hands it to the serializer. A row is kept as
+`JsonData` writes it: compact, in the order its properties came in, numbers as they were written,
+non-ASCII and HTML-sensitive characters in strings as `\uXXXX`. A name an object gives twice keeps
+its last value only.
+
 The read routes write these rows back out as they are, in the shapes of `site/data/` - the files
-are what everything that reads results already understands. They are built per request; with
+are what everything that reads results already understands. `JsonText` writes the JSON around them
+as text, escaping names and strings as `JsonData` does. They are built per request; with
 ~2,600 rows that is cheap, and nothing reads them often yet.
 
 ## Logs stay in the repository
@@ -151,11 +162,12 @@ what an author reads.
 `rules.json` is read once per publish that changes it. The parsed book is kept with the SHA-256 of
 the file it was read from, and read again when a call finds the site holding other content at that
 path; the file is about 430 KB. `entry_rules` reads an entry's `meta.json` leniently, turns whatever
-is wrong with the file into a finding instead of an error, and picks the pages by scope: `all` binds
-every entry, `framework` the three tiers, `standard` every framework (a tuned entry's code is
-Standard's) and `tuned` a framework in tuned mode (a framework without a valid mode is read as
-standard, as the board reads it), `engine` and `infrastructure` their own type. Every tool only
-reads, so there is nothing to sign in for.
+is wrong with the file into a finding instead of an error (a name given twice, which `JsonData`
+keeps once, is found by reading the names off the text: `Declared.NamesIn`), and picks the pages by
+scope: `all` binds every entry, `framework` the three tiers, `standard` every framework (a tuned
+entry's code is Standard's) and `tuned` a framework in tuned mode (a framework without a valid mode
+is read as standard, as the board reads it), `engine` and `infrastructure` their own type. Every
+tool only reads, so there is nothing to sign in for.
 
 ## The answers are a checklist; the full text is a call away
 

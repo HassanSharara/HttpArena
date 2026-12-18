@@ -16,11 +16,11 @@ using System.Security.Cryptography;
 /// <param name="Host">site/data/current.json: the benchmark machine</param>
 /// <param name="Frameworks">site/data/frameworks.json: every entry, by display name</param>
 /// <param name="Results">site/data/results/*.json, by file name without .json (the slug)</param>
-public record Snapshot(string Commit, int? Pr, string Title, JsonElement Host,
-                       Dictionary<string, JsonElement> Frameworks, Dictionary<string, ResultsFile> Results);
+public record Snapshot(string Commit, int? Pr, string Title, JsonData Host,
+                       Dictionary<string, JsonData> Frameworks, Dictionary<string, ResultsFile> Results);
 
 /// <summary>One file of site/data/results/: an entry's rows by "{profile}-{conns}".</summary>
-public record ResultsFile(string Framework, Dictionary<string, JsonElement> Results);
+public record ResultsFile(string Framework, Dictionary<string, JsonData> Results);
 
 /// <summary>What a publish did. Unchanged: it was the newest publish's commit again, with the same data.</summary>
 public record PublishSummary(long Id, string Commit, int Frameworks, int Rows, int Changed, int Removed, bool Unchanged);
@@ -175,6 +175,23 @@ public sealed class ArenaStore
 {
     private const int MaxTitle = 300;
 
+    /// <summary>
+    /// The snapshot a request carries, read by the platform's serializer into the records above: each entry's
+    /// meta.json, each row and the host become a JsonData of their own, so the platform's cap on the nodes of one
+    /// parse applies to each of them, never to the whole snapshot.
+    /// </summary>
+    public static async ValueTask<Snapshot> ReadAsync(Stream body)
+    {
+        try
+        {
+            return await Serializer.Json.DeserializeAsync<Snapshot>(body);
+        }
+        catch (Exception e)
+        {
+            throw new ProviderException(ResponseStatus.BadRequest, $"The snapshot could not be read: {e.Message}");
+        }
+    }
+
     public PublishSummary Publish(Snapshot snapshot)
     {
         Validate(snapshot);
@@ -192,7 +209,7 @@ public sealed class ArenaStore
             Commit = snapshot.Commit,
             Pr = snapshot.Pr,
             Title = Clip(snapshot.Title ?? "", MaxTitle),
-            Host = snapshot.Host.ValueKind == JsonValueKind.Object ? Json.Compact(snapshot.Host) : "{}"
+            Host = snapshot.Host is { IsObject: true } host ? Json.Compact(host) : "{}"
         };
 
         db.Publishes.Add(publish);
@@ -226,18 +243,14 @@ public sealed class ArenaStore
 
         var frameworks = db.Frameworks.AsNoTracking().OrderBy(f => f.Name).Select(f => new { f.Name, f.Meta }).ToList();
 
-        return Json.Write(writer =>
+        var json = new JsonText().StartObject();
+
+        foreach (var framework in frameworks)
         {
-            writer.WriteStartObject();
+            json.Name(framework.Name).Raw(framework.Meta);
+        }
 
-            foreach (var framework in frameworks)
-            {
-                writer.WritePropertyName(framework.Name);
-                writer.WriteRawValue(framework.Meta, skipInputValidation: true);
-            }
-
-            writer.WriteEndObject();
-        });
+        return json.EndObject().ToString();
     }
 
     /// <summary>Every file of site/data/results/, by slug - or the one file of that slug, null where there is none.</summary>
@@ -259,41 +272,39 @@ public sealed class ArenaStore
             return null;
         }
 
-        return Json.Write(writer =>
+        var json = new JsonText();
+
+        if (slug == null)
+        {
+            json.StartObject();
+        }
+
+        foreach (var file in rows.GroupBy(r => r.Slug))
         {
             if (slug == null)
             {
-                writer.WriteStartObject();
+                json.Name(file.Key);
             }
 
-            foreach (var file in rows.GroupBy(r => r.Slug))
+            // the shape rebuild_site_data.py writes: {framework, results: {key: row}}
+            json.StartObject()
+                .Name("framework").String(file.First().Framework)
+                .Name("results").StartObject();
+
+            foreach (var row in file)
             {
-                if (slug == null)
-                {
-                    writer.WritePropertyName(file.Key);
-                }
-
-                // the shape rebuild_site_data.py writes: {framework, results: {key: row}}
-                writer.WriteStartObject();
-                writer.WriteString("framework", file.First().Framework);
-                writer.WritePropertyName("results");
-                writer.WriteStartObject();
-
-                foreach (var row in file)
-                {
-                    writer.WritePropertyName(row.Key);
-                    writer.WriteRawValue(row.Row, skipInputValidation: true);
-                }
-
-                writer.WriteEndObject();
-                writer.WriteEndObject();
+                json.Name(row.Key).Raw(row.Row);
             }
 
-            if (slug == null)
-            {
-                writer.WriteEndObject();
-            }
-        });
+            json.EndObject().EndObject();
+        }
+
+        if (slug == null)
+        {
+            json.EndObject();
+        }
+
+        return json.ToString();
     }
 
     /// <summary>site/data/current.json as of the newest publish, null before the first.</summary>
@@ -326,42 +337,20 @@ public sealed class ArenaStore
                        orderby h.PublishId
                        select new { p.Id, p.Created, p.Commit, p.Pr, h.Row }).ToList();
 
-        return Json.Write(writer =>
+        var json = new JsonText().StartArray();
+
+        foreach (var change in changes)
         {
-            writer.WriteStartArray();
+            json.StartObject()
+                .Name("publish").Number(change.Id)
+                .Name("created").String(Times.Write(change.Created))
+                .Name("commit").String(change.Commit)
+                .Name("pr").Raw(change.Pr is { } pr ? pr.ToString(CultureInfo.InvariantCulture) : "null")
+                .Name("row").Raw(change.Row ?? "null")
+                .EndObject();
+        }
 
-            foreach (var change in changes)
-            {
-                writer.WriteStartObject();
-                writer.WriteNumber("publish", change.Id);
-                writer.WriteString("created", Times.Write(change.Created));
-                writer.WriteString("commit", change.Commit);
-
-                if (change.Pr is { } pr)
-                {
-                    writer.WriteNumber("pr", pr);
-                }
-                else
-                {
-                    writer.WriteNull("pr");
-                }
-
-                writer.WritePropertyName("row");
-
-                if (change.Row != null)
-                {
-                    writer.WriteRawValue(change.Row, skipInputValidation: true);
-                }
-                else
-                {
-                    writer.WriteNullValue();
-                }
-
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndArray();
-        });
+        return json.EndArray().ToString();
     }
 
     private static bool PublishFrameworks(ArenaContext db, Snapshot snapshot, long publishId)
@@ -499,7 +488,7 @@ public sealed class ArenaStore
                     throw new ProviderException(ResponseStatus.BadRequest, $"results/{slug} has the key {key}, which is not {{profile}}-{{conns}}.");
                 }
 
-                if (row.ValueKind != JsonValueKind.Object)
+                if (row is not { IsObject: true })
                 {
                     throw new ProviderException(ResponseStatus.BadRequest, $"results/{slug}/{key} is not an object.");
                 }
@@ -510,25 +499,85 @@ public sealed class ArenaStore
     private static string Clip(string value, int max) => value.Length <= max ? value : value[..max];
 }
 
-/// <summary>Writing JSON as text, without going through objects.</summary>
+/// <summary>JSON as text: the stored form of a value, and a hash of it.</summary>
 public static class Json
 {
-    public static string Write(Action<Utf8JsonWriter> write)
-    {
-        using var buffer = new MemoryStream();
+    /// <summary>
+    /// The value as compact JSON, in the order its properties came in: numbers as they were written, strings escaped
+    /// as JsonData writes them (non-ASCII and HTML-sensitive characters as \uXXXX). A missing value is null.
+    /// </summary>
+    public static string Compact(JsonData value) => value?.RawJson ?? "null";
 
-        using (var writer = new Utf8JsonWriter(buffer))
-        {
-            write(writer);
-        }
-
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-    }
-
-    /// <summary>The value as compact JSON, in the order its properties came in.</summary>
-    public static string Compact(JsonElement value) => Write(value.WriteTo);
+    /// <summary>The text as a JSON string, escaped as Compact escapes strings.</summary>
+    public static string Quote(string value) => JsonData.FromString(value).RawJson;
 
     public static string Hash(string json) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
+}
+
+/// <summary>
+/// Writing JSON as text, without going through objects: stored rows go in as they are. Compact, with names and
+/// strings escaped as Compact escapes them; it checks nothing, so its callers write whole objects and arrays.
+/// </summary>
+public sealed class JsonText
+{
+    private readonly StringBuilder _json = new();
+
+    // whether a value was written at this level, so the next one is separated from it
+    private bool _separate;
+
+    public JsonText StartObject() => Open('{');
+
+    public JsonText EndObject() => Close('}');
+
+    public JsonText StartArray() => Open('[');
+
+    public JsonText EndArray() => Close(']');
+
+    public JsonText Name(string name)
+    {
+        Separate();
+        _json.Append(Json.Quote(name)).Append(':');
+        _separate = false;
+        return this;
+    }
+
+    /// <summary>A value that is JSON already, such as a stored row.</summary>
+    public JsonText Raw(string json)
+    {
+        Separate();
+        _json.Append(json);
+        _separate = true;
+        return this;
+    }
+
+    public JsonText String(string value) => Raw(Json.Quote(value));
+
+    public JsonText Number(long value) => Raw(value.ToString(CultureInfo.InvariantCulture));
+
+    public override string ToString() => _json.ToString();
+
+    private JsonText Open(char bracket)
+    {
+        Separate();
+        _json.Append(bracket);
+        _separate = false;
+        return this;
+    }
+
+    private JsonText Close(char bracket)
+    {
+        _json.Append(bracket);
+        _separate = true;
+        return this;
+    }
+
+    private void Separate()
+    {
+        if (_separate)
+        {
+            _json.Append(',');
+        }
+    }
 }
 
 /// <summary>What a slug, a result key, the parts of a log's path, a path of the site and a SHA-256 may be.</summary>

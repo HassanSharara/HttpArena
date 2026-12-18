@@ -123,8 +123,6 @@ public sealed class Rulebook(SiteStore site)
 {
     private const string RulesFile = "rules.json";
 
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
-
     private sealed record Loaded(string Sha256, Book Book);
 
     private volatile Loaded _loaded;
@@ -142,7 +140,7 @@ public sealed class Rulebook(SiteStore site)
 
         await using var content = await file.Resource.GetContentAsync();
 
-        var book = await JsonSerializer.DeserializeAsync<Book>(content, Options)
+        var book = await Serializer.Json.DeserializeAsync<Book>(content)
                    ?? throw new ProviderException(ResponseStatus.ServiceUnavailable, "The site's rules.json is empty.");
 
         _loaded = new Loaded(sha256, book);
@@ -193,53 +191,50 @@ public sealed class ReviewTools(Rulebook rulebook)
     {
         var book = await rulebook.GetAsync();
 
-        JsonDocument document;
+        JsonData root;
 
         try
         {
-            document = JsonDocument.Parse(meta);
+            root = Serializer.Json.Parse(meta);
         }
-        catch (JsonException e)
+        catch (Exception e)
         {
             throw new ProviderException(ResponseStatus.BadRequest, $"meta.json is not valid JSON: {e.Message}");
         }
 
-        using (document)
+        if (!root.IsObject)
         {
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                throw new ProviderException(ResponseStatus.BadRequest, "meta.json has to be a JSON object.");
-            }
-
-            var entry = Declared.Read(document.RootElement, book, out var problems, out var checks);
-
-            var text = new StringBuilder();
-
-            text.Append("# ").Append(entry.Name ?? "(no display_name)").Append(": ").Append(entry.Describe(book))
-                .Append(" (rules of commit ").Append(book.ShortCommit).Append(")\n\n");
-
-            text.Append("## Problems in meta.json\n\n");
-
-            if (problems.Count == 0)
-            {
-                text.Append("None in the file itself.\n\n");
-            }
-            else
-            {
-                AppendFindings(text, problems, book);
-            }
-
-            text.Append("## To check\n\n");
-            text.Append("- Whether its type, mode and completeness fit the code: the first check of the review.\n");
-            AppendFindings(text, checks, book);
-
-            AppendChecklist(text, entry, book);
-            AppendBoxes(text, entry, book);
-
-            text.Append("## Verdict\n\n").Append(Verdict);
-
-            return text.ToString();
+            throw new ProviderException(ResponseStatus.BadRequest, "meta.json has to be a JSON object.");
         }
+
+        var entry = Declared.Read(root, Declared.NamesIn(meta), book, out var problems, out var checks);
+
+        var text = new StringBuilder();
+
+        text.Append("# ").Append(entry.Name ?? "(no display_name)").Append(": ").Append(entry.Describe(book))
+            .Append(" (rules of commit ").Append(book.ShortCommit).Append(")\n\n");
+
+        text.Append("## Problems in meta.json\n\n");
+
+        if (problems.Count == 0)
+        {
+            text.Append("None in the file itself.\n\n");
+        }
+        else
+        {
+            AppendFindings(text, problems, book);
+        }
+
+        text.Append("## To check\n\n");
+        text.Append("- Whether its type, mode and completeness fit the code: the first check of the review.\n");
+        AppendFindings(text, checks, book);
+
+        AppendChecklist(text, entry, book);
+        AppendBoxes(text, entry, book);
+
+        text.Append("## Verdict\n\n").Append(Verdict);
+
+        return text.ToString();
     }
 
     [Tool(ReadOnly = true, Idempotent = true)]
@@ -817,14 +812,13 @@ public sealed class Declared
 
     public List<string> Spec { get; } = [];
 
-    public static Declared Read(JsonElement root, Book book, out List<Finding> problems, out List<Finding> checks)
+    /// <summary>The meta.json read: root as parsed, names its own properties as NamesIn found them.</summary>
+    public static Declared Read(JsonData root, List<string> names, Book book, out List<Finding> problems, out List<Finding> checks)
     {
         var entry = new Declared();
 
         problems = [];
         checks = [];
-
-        var names = root.EnumerateObject().Select(p => p.Name).ToList();
 
         foreach (var name in names.Distinct().Where(n => !book.Meta.Keys.Contains(n)))
         {
@@ -885,12 +879,12 @@ public sealed class Declared
 
         if (root.TryGetProperty("enabled", out var enabled))
         {
-            if (enabled.ValueKind is JsonValueKind.False)
+            if (enabled.AsBoolean() == false)
             {
                 entry.Enabled = false;
                 checks.Add(new("`enabled` is false: the entry is not run, but results it already has stay on the board.", "meta-json#fields"));
             }
-            else if (enabled.ValueKind is not JsonValueKind.True)
+            else if (enabled.AsBoolean() != true)
             {
                 problems.Add(new("`enabled` has to be true or false.", "meta-json#fields"));
             }
@@ -931,21 +925,21 @@ public sealed class Declared
             {
                 problems.Add(new($"`completeness` is graded for framework entries only; {Article(entry.Type)} {entry.Type} entry leaves it out.", "completeness#declaring-it"));
             }
-            else if (completeness.ValueKind != JsonValueKind.Object)
+            else if (!completeness.IsObject)
             {
                 problems.Add(new("`completeness` has to be an object of axes, such as {\"middleware\": false}.", "completeness#declaring-it"));
             }
             else
             {
-                foreach (var axis in completeness.EnumerateObject())
+                foreach (var (axis, value) in completeness.Properties)
                 {
-                    if (!book.Meta.Axes.Contains(axis.Name))
+                    if (!book.Meta.Axes.Contains(axis))
                     {
-                        problems.Add(new($"`completeness` has \"{axis.Name}\", which is none of {string.Join(", ", book.Meta.Axes)}.", "completeness#declaring-it"));
+                        problems.Add(new($"`completeness` has \"{axis}\", which is none of {string.Join(", ", book.Meta.Axes)}.", "completeness#declaring-it"));
                     }
-                    else if (axis.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    else if (value.Kind != JsonDataKind.Boolean)
                     {
-                        problems.Add(new($"`completeness.{axis.Name}` has to be true or false.", "completeness#declaring-it"));
+                        problems.Add(new($"`completeness.{axis}` has to be true or false.", "completeness#declaring-it"));
                     }
                 }
 
@@ -974,9 +968,9 @@ public sealed class Declared
                 }
             }
 
-            if (hasCompleteness && completeness.ValueKind == JsonValueKind.Object)
+            if (hasCompleteness && completeness.IsObject)
             {
-                var undone = new[] { "routing", "request", "response" }.Where(a => completeness.TryGetProperty(a, out var v) && v.ValueKind == JsonValueKind.False).ToList();
+                var undone = new[] { "routing", "request", "response" }.Where(a => completeness[a]?.AsBoolean() == false).ToList();
 
                 if (undone.Count > 0)
                 {
@@ -990,8 +984,8 @@ public sealed class Declared
             }
         }
 
-        if (Owner(root) is { } owner && root.TryGetProperty("maintainers", out var named) && named.ValueKind == JsonValueKind.Array &&
-            named.EnumerateArray().Any(m => m.ValueKind == JsonValueKind.String && string.Equals(m.GetString(), owner, StringComparison.OrdinalIgnoreCase)))
+        if (Owner(root) is { } owner && root.TryGetProperty("maintainers", out var named) && named.IsArray &&
+            named.Items.Any(m => string.Equals(m.AsString(), owner, StringComparison.OrdinalIgnoreCase)))
         {
             checks.Add(entry.IsBoundBy("standard", book)
                            ? new($"`maintainers` includes {owner}, who owns `repo`: the framework's own author submits it. Read the dependency manifest: a library by the framework's own authors counts only if it is well-established on its own.",
@@ -999,7 +993,7 @@ public sealed class Declared
                            : new($"`maintainers` includes {owner}, who owns `repo`: the server's own author submits it."));
         }
 
-        if (root.TryGetProperty("maintainers", out var maintainers) && (maintainers.ValueKind != JsonValueKind.Array || maintainers.GetArrayLength() == 0))
+        if (root.TryGetProperty("maintainers", out var maintainers) && (!maintainers.IsArray || maintainers.Count == 0))
         {
             checks.Add(new("`maintainers` names nobody: a pull request that changes the entry notifies no one.", "meta-json#fields"));
         }
@@ -1074,14 +1068,13 @@ public sealed class Declared
     }
 
     /// <summary>The owner of a github.com `repo`, null for anything else.</summary>
-    private static string Owner(JsonElement root)
+    private static string Owner(JsonData root)
     {
-        if (!root.TryGetProperty("repo", out var repo) || repo.ValueKind != JsonValueKind.String)
+        if (root["repo"]?.AsString() is not { } url)
         {
             return null;
         }
 
-        var url = repo.GetString() ?? "";
         var at = url.IndexOf("github.com/", StringComparison.OrdinalIgnoreCase);
 
         if (at < 0)
@@ -1097,23 +1090,23 @@ public sealed class Declared
 
     private static string Article(string word) => word.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(word[0])) ? "an" : "a";
 
-    private static string Text(JsonElement root, string key, List<Finding> problems)
+    private static string Text(JsonData root, string key, List<Finding> problems)
     {
         if (!root.TryGetProperty(key, out var value))
         {
             return null;
         }
 
-        if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+        if (string.IsNullOrWhiteSpace(value.AsString()))
         {
             problems.Add(new($"`{key}` has to be a string that is not empty.", "meta-json#fields"));
             return null;
         }
 
-        return value.GetString();
+        return value.AsString();
     }
 
-    private static List<string> List(JsonElement root, string key, List<Finding> problems)
+    private static List<string> List(JsonData root, string key, List<Finding> problems)
     {
         var list = new List<string>();
 
@@ -1122,24 +1115,85 @@ public sealed class Declared
             return list;
         }
 
-        if (value.ValueKind != JsonValueKind.Array)
+        if (!value.IsArray)
         {
             problems.Add(new($"`{key}` has to be a list of strings.", "meta-json#fields"));
             return list;
         }
 
-        foreach (var item in value.EnumerateArray())
+        foreach (var item in value.Items)
         {
-            if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+            if (!string.IsNullOrWhiteSpace(item.AsString()))
             {
-                list.Add(item.GetString());
+                list.Add(item.AsString());
             }
             else
             {
-                problems.Add(new($"`{key}` holds {item.ValueKind.ToString().ToLowerInvariant()} where a name belongs.", "meta-json#fields"));
+                problems.Add(new($"`{key}` holds {KindOf(item)} where a name belongs.", "meta-json#fields"));
             }
         }
 
         return list;
+    }
+
+    /// <summary>What a value is, in JSON's words: true and false rather than boolean.</summary>
+    private static string KindOf(JsonData value)
+        => value.Kind == JsonDataKind.Boolean ? (value.AsBoolean() == true ? "true" : "false") : value.Kind.ToString().ToLowerInvariant();
+
+    /// <summary>
+    /// The names of a JSON object's own properties as they are written, in order and every time each appears.
+    /// JsonData keeps a name once, with the last of its values, so a name given twice is seen only here. The text
+    /// has parsed already: the walk reads it as valid JSON, a string at a time.
+    /// </summary>
+    public static List<string> NamesIn(string json)
+    {
+        var names = new List<string>();
+        var depth = 0;
+
+        for (var i = 0; i < json.Length; i++)
+        {
+            switch (json[i])
+            {
+                case '"':
+                    var start = i;
+
+                    // to the closing quote, past every escaped character
+                    for (i++; i < json.Length && json[i] != '"'; i++)
+                    {
+                        if (json[i] == '\\')
+                        {
+                            i++;
+                        }
+                    }
+
+                    // a string in the object itself that a colon follows is one of its names
+                    if (depth == 1 && NextAfterSpace(json, i + 1) == ':')
+                    {
+                        names.Add(Serializer.Json.Parse(json[start..(i + 1)]).AsString());
+                    }
+
+                    break;
+
+                case '{' or '[':
+                    depth++;
+                    break;
+
+                case '}' or ']':
+                    depth--;
+                    break;
+            }
+        }
+
+        return names;
+    }
+
+    private static char NextAfterSpace(string json, int from)
+    {
+        while (from < json.Length && json[from] is ' ' or '\t' or '\n' or '\r')
+        {
+            from++;
+        }
+
+        return from < json.Length ? json[from] : '\0';
     }
 }
