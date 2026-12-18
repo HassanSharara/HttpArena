@@ -1,0 +1,14 @@
+{
+  "framework": "mq-bridge",
+  "dir": "mq-bridge-websocket",
+  "suites": {
+    "ws": {
+      "tool": "autobahn-testsuite",
+      "version": "25.10.1",
+      "passed": 244,
+      "total": 244,
+      "non_strict": 0,
+      "failed": []
+    }
+  }
+}

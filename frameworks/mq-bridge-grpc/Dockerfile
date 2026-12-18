@@ -1,14 +1,16 @@
 FROM rust:1.94 AS build
 WORKDIR /app
 # git is needed for the pinned git dependency on mq-bridge.
-COPY Cargo.toml build.rs ./
+# One set of flags for both builds, or the second one compiles every dependency again.
+ENV RUSTFLAGS="-C target-cpu=native"
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY proto ./proto
 # Pre-cache dependencies against a stub so source edits don't refetch the graph.
 RUN mkdir src && echo 'fn main() { let _ = include_bytes!(concat!(env!("OUT_DIR"), "/benchmark.bin")); }' > src/main.rs && \
-    cargo build --release && \
+    cargo build --release --locked && \
     rm -rf src target/release/httparena-mqbridge-grpc* target/release/deps/httparena_mqbridge_grpc*
 COPY src ./src
-RUN RUSTFLAGS="-C target-cpu=native" cargo build --release
+RUN cargo build --release --locked
 
 # Same Debian release as the build image: the binary links against its glibc.
 FROM debian:trixie-slim

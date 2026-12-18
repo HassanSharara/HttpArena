@@ -1,0 +1,127 @@
+{
+  "framework": "mq-bridge",
+  "dir": "mq-bridge",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 160,
+      "total": 170,
+      "warnings": 36,
+      "failed": [
+        {
+          "id": "RFC9112-5.1-OBS-FOLD",
+          "test": "Obs-fold (line folding) must be rejected with 400 or replaced with SP",
+          "expected": "400 (pass), 2xx (warn)",
+          "got": "no response, connection closed",
+          "rfc": "RFC 9112 \u00a75.2",
+          "level": "Must"
+        },
+        {
+          "id": "RFC9110-5.6.2-SP-BEFORE-COLON",
+          "test": "Whitespace between header name and colon must be rejected",
+          "expected": "400",
+          "got": "no response, connection closed",
+          "rfc": "RFC 9112 \u00a75",
+          "level": "Must"
+        },
+        {
+          "id": "RFC9112-7.1-MISSING-HOST",
+          "test": "Request without Host header must be rejected with 400",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "RFC9110-5.4-DUPLICATE-HOST",
+          "test": "Duplicate Host headers with different values must be rejected",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-DUPLICATE-HOST-SAME",
+          "test": "Duplicate Host headers with identical values must be rejected",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-USERINFO",
+          "test": "Host header with userinfo (user@host) must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-PATH",
+          "test": "Host header with path component must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-OBS-FOLD-ECHO",
+          "test": "Obs-fold must be rejected with 400 or replaced with SP before the value is used (checked via /echo)",
+          "expected": "400 (pass), unfolded to \"first second\" (warn)",
+          "got": "no response, connection closed",
+          "rfc": "RFC 9112 \u00a75.2",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-MULTIPLE-HOST-COMMA",
+          "test": "Host header with comma-separated values must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a77.2",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-NON-ASCII-URL",
+          "test": "Non-ASCII bytes (UTF-8 \u00e9) in URL must be rejected",
+          "expected": "400 or close; 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "level": "Should"
+        }
+      ]
+    },
+    "h2": {
+      "tool": "h2spec",
+      "version": "2.6.0",
+      "passed": 145,
+      "total": 146,
+      "failed": [
+        {
+          "id": "http2/3.5/2",
+          "test": "Sends invalid connection preface",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "Error: read tcp 127.0.0.1:7648->127.0.0.1:8082: read: connection reset by peer"
+        }
+      ],
+      "listeners": {
+        "tls": {
+          "passed": 146,
+          "total": 146,
+          "failed": []
+        },
+        "h2c": {
+          "passed": 145,
+          "total": 146,
+          "failed": [
+            {
+              "id": "http2/3.5/2",
+              "test": "Sends invalid connection preface",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Error: read tcp 127.0.0.1:7648->127.0.0.1:8082: read: connection reset by peer"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
