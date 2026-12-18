@@ -783,23 +783,31 @@ tls_sni_probe() {
 
 # Resumption decides what a reconnecting client pays. Noted rather than failed:
 # TLS 1.3 tickets are off by default in several stacks.
+#
+# A TLS 1.3 server sends its ticket after the handshake, and s_client stops at
+# the end of its input unless told otherwise, often before the ticket lands.
+# So each connection sends a request that asks the server to close, and
+# -ign_eof keeps s_client reading until it does. s_client writes -sess_out as
+# soon as a ticket arrives, so a server that ignores the close still has its
+# ticket kept when the timeout ends the connection.
 tls_resumption_probe() {
     local docs="$1" sess out
+    local req=$'GET /json/1 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'
     sess=$(mktemp)
-    timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
-        -sess_out "$sess" </dev/null >/dev/null 2>&1 || true
+    printf '%s' "$req" | timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
+        -ign_eof -sess_out "$sess" >/dev/null 2>&1 || true
     if [ ! -s "$sess" ]; then
-        echo "  NOTE [tls_check session resumption]: no session ticket issued, so every connection pays a full handshake"
+        echo "  NOTE [tls_check session resumption]: no session ticket received, so every connection pays a full handshake"
         rm -f "$sess"; return 0
     fi
-    out=$(timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
-          -sess_in "$sess" </dev/null 2>/dev/null || true)
+    out=$(printf '%s' "$req" | timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
+          -ign_eof -sess_in "$sess" 2>/dev/null || true)
     rm -f "$sess"
     if grep -q "Reused" <<< "$out"; then
         echo "  PASS [tls_check session resumption] (ticket issued and accepted)"
         PASS=$((PASS + 1))
     else
-        echo "  NOTE [tls_check session resumption]: a ticket was issued but not accepted on reconnect"
+        echo "  NOTE [tls_check session resumption]: a session ticket was received, but a second connection presenting it was not resumed"
     fi
 }
 

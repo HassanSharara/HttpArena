@@ -47,7 +47,14 @@ The server must complete a handshake both **with** a server name and **without**
 
 ### Session resumption
 
-Reported, not required. If the server issues a session ticket, a second connection presenting it should resume. An entry that issues no ticket makes every connection pay a full handshake, which is worth knowing but is not a failure.
+Reported, not required. The check sends `GET /json/1` with `Connection: close` and keeps reading until the server closes the connection, because a TLS 1.3 server sends its session ticket after the handshake. It then connects again, presenting that ticket, and passes when the session is resumed. A server that ignores `Connection: close` still has its ticket counted, after each connection waits out its 8-second timeout.
+
+Otherwise it leaves one of two notes:
+
+- **No session ticket received**: every connection pays a full handshake.
+- **A session ticket was received, but a second connection presenting it was not resumed**: the ticket is issued but not accepted, for example when worker processes each encrypt tickets with a key of their own and the second connection reaches a different one.
+
+Both are worth knowing; neither is a failure.
 
 ### close_notify
 
