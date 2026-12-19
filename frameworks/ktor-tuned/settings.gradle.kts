@@ -10,7 +10,7 @@ dependencyResolutionManagement {
         maven("https://cache-redirector.jetbrains.com/repo.maven.apache.org/maven2")
     }
     versionCatalogs {
-        create("ktorLibs").from("io.ktor:ktor-version-catalog:3.6.1")
+        create("ktorLibs").from("io.ktor:ktor-version-catalog:3.6.3")
     }
 }
 
