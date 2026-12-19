@@ -1290,7 +1290,7 @@ table.runs{border-collapse:collapse; width:100%; font:500 .76rem/1.3 var(--mono)
   .phead p{font-size:.8rem; line-height:1.45; margin-top:.35rem}
   .hw{display:flex; flex-direction:row; flex-wrap:wrap; gap:.1rem .9rem}
   .placard{padding:.7rem 1.2rem .8rem}
-  .nav-mobile{display:block; padding:.7rem .7rem 0}
+  .nav-mobile{display:flex; flex-direction:column; gap:.55rem; padding:.7rem .7rem 0}
   .nav-mobile select{width:100%; height:38px; font:600 .9rem var(--sans); padding:0 .6rem; border-radius:3px; border:1px solid var(--line); background:var(--panel); color:var(--text)}
   .kvm{display:none}
   #navTree{display:none}
@@ -2294,6 +2294,13 @@ a.kvm-key{text-decoration:none}
 .rail-hack .kled{width:6px; height:6px; background:var(--led-a); box-shadow:0 0 7px var(--led-a)}
 .rail-hack:hover{background:var(--face-h); box-shadow:0 0 16px -1px var(--accent)}
 .vrail.open .rail-hack .rh-l{justify-content:flex-start; margin-top:6px; padding:0 .25rem .1rem; font-size:.78rem; letter-spacing:.04em}
+/* and on phones (<= 900px), where the rail and KVM rows are hidden: above the view select */
+.mob-hack{display:flex; align-items:center; gap:.55rem; padding:3px .7rem 3px 3px; border:1px solid var(--accent); background:var(--face); box-shadow:0 0 12px -3px var(--accent), 0 1px 0 var(--edge-hi) inset; color:var(--accent); text-decoration:none}
+.mob-hack img{display:block; height:32px; width:auto; flex:none}
+.mob-hack .mh-t{display:flex; align-items:center; gap:.4rem; flex:1; min-width:0; font:700 .8rem/1.15 var(--label); letter-spacing:.04em; text-transform:uppercase}
+.mob-hack .kled{width:6px; height:6px; background:var(--led-a); box-shadow:0 0 7px var(--led-a)}
+.mob-hack .mh-go{flex:none; font:700 .95rem/1 var(--sans); opacity:.85}
+.mob-hack:hover{background:var(--face-h); box-shadow:0 0 16px -1px var(--accent), 0 1px 0 var(--edge-hi) inset}
 
 /* ── /tiers/: every framework entry by tier, and a vote on where each belongs ──
    --tc is a tier's ink and --tf its wash, the colours of the board's type badges */
