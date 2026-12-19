@@ -1,4 +1,4 @@
-FROM mariasocute/swoole:6.2.0
+FROM mariasocute/swoole:benchmark
 
 WORKDIR /swoole
 COPY ./swoole.php ./SQLite.php ./PostgreSQL.php ./Crud.php /swoole/
