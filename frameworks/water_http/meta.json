@@ -1,0 +1,31 @@
+{
+  "display_name": "water-http",
+  "language": "Rust",
+  "type": "flagship",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "water_http",
+  "description": "water_http on tokio, HTTP/1.1 only (no TLS, no h2). [Worker count: one current-thread runtime per worker thread / default.] [Allocator, e.g. mimalloc.] [TCP_NODELAY enabled.] async-db through tokio-postgres with one connection pool per worker thread, kept in a thread-local and opened once per thread (DATABASE_MAX_CONN split between the workers), with each connection's statements prepared once at connect. fortunes rendered through a Yarte template straight into a recycled per-thread buffer. The model vectors and response buffers of fortunes and async-db come from thread-local caches and go back when the request ends, so a warm request path does not allocate them. JSON is serialized per request with [serde_json / sonic-rs]. [Static content: how files are served and whether pre-compressed .br/.gz siblings are used.] [json-comp: how compression is done.] Compiled with [-O3 and thin LTO / your profile settings].",  "repo": "https://github.com/actix/actix-web",
+  "enabled": true,
+  "resilience": true,
+  "spec": ["h1"],
+  "tests": [
+    "baseline",
+    "async",
+    "latency-1m",
+    "connections-1m",
+    "latency-10k",
+    "limited-conn",
+    "uneven-con",
+    "json-comp",
+    "8gbit",
+    "async-db",
+    "fortunes"
+  ],
+  "maintainers": []
+}
