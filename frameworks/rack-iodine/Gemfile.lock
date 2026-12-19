@@ -1,8 +1,8 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    iodine (0.8.4)
-    rack (3.2.8)
+    iodine (0.8.7)
+    rack (3.2.9)
 
 PLATFORMS
   arm64-darwin-24
@@ -13,8 +13,9 @@ DEPENDENCIES
   rack (~> 3.0)
 
 CHECKSUMS
-  iodine (0.8.4) sha256=990b3c89011f306e25c8bbc4c2485c2675e95d63c46c5cca8af44e2a9da1c551
-  rack (3.2.8) sha256=1fecc85e463ebc7a2a945fff829ffcd549babeb1556384796fad946c28dc4ec7
+  bundler (4.1.0.beta2) sha256=ffd80c244e3c080cbc403b194e7b386668c69275561f81b7a801f08772a6e2d6
+  iodine (0.8.7) sha256=de99f808a18faf42a64c2e93a755b7791caa11bf23c876e4c2686eddc1d9df22
+  rack (3.2.9) sha256=8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc
 
 BUNDLED WITH
   4.1.0.beta2
