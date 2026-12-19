@@ -964,7 +964,7 @@ tls_posture_probe() {
     TLS_CHECKED=true
 
     local expected_fp
-    expected_fp=$(openssl x509 -in "$CERTS_DIR/server.crt" -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//')
+    expected_fp=$(openssl x509 -in "$CERTS_DIR/server.crt" -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//' || true)
     if [ -z "$expected_fp" ]; then
         echo "  SKIP [$label TLS posture] (cannot read $CERTS_DIR/server.crt)"
         return 0
@@ -972,7 +972,7 @@ tls_posture_probe() {
 
     local out
     out=$(timeout 10 openssl s_client -connect "localhost:$port" -servername localhost \
-              ${want_alpn:+-alpn "$want_alpn"} </dev/null 2>/dev/null)
+              ${want_alpn:+-alpn "$want_alpn"} </dev/null 2>/dev/null || true)
     if [ -z "$out" ]; then
         fail_with_link "[$label TLS posture]: no TLS handshake completed on port $port" "$docs"
         return 0
