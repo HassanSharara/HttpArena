@@ -6,7 +6,7 @@ MoroJS on its native HTTP engine, clustered by the framework itself.
 
 - **Language:** JavaScript
 - **Runtime:** Node.js 26
-- **Framework:** [MoroJS 1.9](https://github.com/Moro-JS/moro) on `@morojs/engine` 1.2, its own native HTTP engine
+- **Framework:** [MoroJS 1.9](https://github.com/Moro-JS/moro) on `@morojs/engine` 1.3, its own native HTTP engine
 - **Build:** Multi-stage on `node:26.13-trixie-slim`; the engine ships prebuilt binaries, so no toolchain
 
 ## Endpoints
@@ -18,6 +18,7 @@ MoroJS on its native HTTP engine, clustered by the framework itself.
 | `/baseline2` | GET | Sums query parameter values |
 | `/delay/:ms` | GET | Answers `ms` milliseconds later |
 | `/json/:count` | GET | Serializes a slice of the dataset, brotli or gzip when the client accepts one |
+| `/json?k=` | POST | Parses any JSON document, reorders its arrays by `k` and sends it back |
 | `/echo` | POST | Returns the request body back verbatim |
 | `/ws` | WebSocket | Echoes every text and binary frame |
 | `/async-db` | GET | Reads from PostgreSQL through a `pg` pool |

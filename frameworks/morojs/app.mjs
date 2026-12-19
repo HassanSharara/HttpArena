@@ -150,6 +150,39 @@ function jsonItems(req) {
     return { items, count };
 }
 
+// The json profile: every array in the document, at every depth, reversed
+// and then rotated right by k places, in the document the framework parsed.
+// Reversed and rotated right by r is the first r elements reversed, followed
+// by the rest reversed, so each array is reordered where it is with two runs
+// of swaps and nothing is allocated. Objects keep their members.
+function reorderArrays(value, k) {
+    if (Array.isArray(value)) {
+        const n = value.length;
+        if (n > 1) {
+            const r = k % n;
+            for (let i = 0, j = r - 1; i < j; i++, j--) {
+                const t = value[i];
+                value[i] = value[j];
+                value[j] = t;
+            }
+            for (let i = r, j = n - 1; i < j; i++, j--) {
+                const t = value[i];
+                value[i] = value[j];
+                value[j] = t;
+            }
+        }
+        for (let i = 0; i < n; i++) {
+            const v = value[i];
+            if (v !== null && typeof v === 'object') reorderArrays(v, k);
+        }
+    } else {
+        for (const key in value) {
+            const v = value[key];
+            if (v !== null && typeof v === 'object') reorderArrays(v, k);
+        }
+    }
+}
+
 function defineRoutes(app, role) {
     // A literal body in place of a handler is the framework's documented
     // static route: @morojs/engine answers it without entering JS, the same
@@ -228,6 +261,38 @@ function defineRoutes(app, role) {
             .handler(json);
     } else {
         app.get('/json/:count').handler(json);
+    }
+
+    // json: any JSON document posted, every array in it reordered by k, and
+    // the document sent back. The framework has parsed the body by the time
+    // the handler runs (JSON.parse, into plain objects and arrays), answers a
+    // body that does not parse with a 400 itself, and takes up to 10 MB by
+    // default, over the profile's 1 MiB. res.json() serializes the document
+    // with JSON.stringify. A request with no body, or whose body is not an
+    // object or an array, is a 400 here: the route has nothing to reorder.
+    if (role === 'plain') {
+        app.post('/json').handler((req, res) => {
+            const k = Number(req.query.k);
+            const doc = req.body;
+            if (
+                !Number.isInteger(k) ||
+                k < 0 ||
+                doc === null ||
+                typeof doc !== 'object' ||
+                Buffer.isBuffer(doc)
+            ) {
+                res.status(400).json({ error: 'a JSON object or array, and a whole number k' });
+                return;
+            }
+            try {
+                reorderArrays(doc, k);
+            } catch {
+                // Nested past what the call stack holds.
+                res.status(400).json({ error: 'document nested too deeply' });
+                return;
+            }
+            res.json(doc);
+        });
     }
 
     // 8gbit: the body exactly as it arrived, Content-Length or chunked, sent
