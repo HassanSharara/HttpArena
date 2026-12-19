@@ -1,24 +1,6 @@
 [36mRuntime identity defaulted to "bootgly": root launch with no user configured.
 [0m[36m
 Starting Server...
-[0m[36m
-Daemon started (PID: 14)
-
-[0m[36mRuntime identity defaulted to "bootgly": root launch with no user configured.
-[0m[36m
-Starting Server...
-[0m[36m
-Daemon started (PID: 51)
-
-[0m[36mRuntime identity defaulted to "bootgly": root launch with no user configured.
-[0m[36m
-Starting Server...
-[0m[36m
-Daemon started (PID: 88)
-
-[0m[36mRuntime identity defaulted to "bootgly": root launch with no user configured.
-[0m[36m
-Starting Server...
 [0m[36mForking 32 workers... 
 [0m[1;32m
 Running in Foreground mode (no UI)...

@@ -330,7 +330,7 @@
   },
   "bootgly": {
     "dir": "bootgly",
-    "description": "Bootgly is a dependency-free PHP 8.4+ framework with its own non-blocking HTTP server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
+    "description": "Bootgly is a dependency-free PHP 8.5+ framework with its own non-blocking HTTP server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
     "repo": "https://github.com/bootgly/bootgly",
     "type": "emerging",
     "engine": "Bootgly HTTP Server CLI",
