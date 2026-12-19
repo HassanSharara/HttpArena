@@ -3306,6 +3306,14 @@
       "response": true
     }
   },
+  "velvet": {
+    "dir": "velvet",
+    "description": "Bare-metal formally proved Velvet (.vlv) HTTP/1.1 + pure-Velvet .secret TLS 1.3 kTLS engine on Linux io_uring (COOP_TASKRUN|SINGLE_ISSUER|DEFER_TASKRUN|NO_SQARRAY, sparse direct fixed files up to 1.57M slots, registered ring fd, IOU_PBUF_RING_MMAP multishot RECV, 1-SQE/0-CQE client-EOF close, per-slot IORING_OP_TIMEOUT, 6 B/conn CON-1M state, plus pure-Velvet constant-time X25519 + RSA-2048-PSS CRT + AES-128-GCM TLS 1.3 handshake with Linux kTLS offload and zero-copy POST /echo prepend). Compiles to an ~89 KB static zero-libc, zero-OpenSSL x86_64 ELF64 binary on scratch.",
+    "repo": "https://github.com/velvet-lang/velvet-releases",
+    "type": "engine",
+    "engine": "io_uring",
+    "website": "https://velvetcuriosity.com"
+  },
   "vertx-graalvm": {
     "dir": "vertx-graalvm",
     "description": "The vertx entry on Oracle GraalVM 25 in JIT mode: the same code and JVM flags, run on HotSpot with the Graal compiler (libgraal, the distribution default) in place of C2. Eclipse Vert.x 5 with vertx-web on Netty's epoll transport, one Vert.x instance with its own SO_REUSEPORT listener per core. Routing and query/path params through the Router API, JsonObject serialization, gzip through the server compression option, TLS through BoringSSL (netty-tcnative).",
