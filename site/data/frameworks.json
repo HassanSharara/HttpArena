@@ -1939,6 +1939,20 @@
     "engine": "naati",
     "website": "https://malotho.github.io/naati/"
   },
+  "necronomicon": {
+    "dir": "necronomicon",
+    "description": "Necronomicon, an HTTP/1.1 server framework in COBOL (GnuCOBOL 3.2). One worker process per CPU, each with its own SO_REUSEPORT listener and epoll loop; a one-pass HTTP/1.1 parser (keep-alive, pipelining, chunked bodies, 100-continue); routes with {path} and ?query parameters bound before the handler runs; handlers that answer later through a timer heap; gzip middleware (libdeflate); TLS through OpenSSL; a JSON document model with its own parser and writer. Every system call is CALLed from COBOL into the C library.",
+    "repo": "https://github.com/MDA2AV/Necronomicon",
+    "type": "experimental",
+    "engine": "",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "nestjs": {
     "dir": "nestjs",
     "description": "NestJS 11 on the Express platform adapter, default configuration. Routing and parameter decorators through the Nest API, controller return values serialized by the framework, gzip through the compression middleware the Nest docs recommend.",

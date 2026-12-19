@@ -1,0 +1,17 @@
+{
+  "display_name": "necronomicon",
+  "language": "COBOL",
+  "type": "experimental",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "description": "Necronomicon, an HTTP/1.1 server framework in COBOL (GnuCOBOL 3.2). One worker process per CPU, each with its own SO_REUSEPORT listener and epoll loop; a one-pass HTTP/1.1 parser (keep-alive, pipelining, chunked bodies, 100-continue); routes with {path} and ?query parameters bound before the handler runs; handlers that answer later through a timer heap; gzip middleware (libdeflate); TLS through OpenSSL; a JSON document model with its own parser and writer. Every system call is CALLed from COBOL into the C library.",
+  "repo": "https://github.com/MDA2AV/Necronomicon",
+  "enabled": true,
+  "tests": ["baseline", "limited-conn", "async", "latency-1m", "latency-10k", "connections-1m", "json", "json-comp", "json-tls", "8gbit"],
+  "maintainers": ["MDA2AV"]
+}
