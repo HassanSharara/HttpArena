@@ -74,9 +74,9 @@ fn decompress_deflate(body: local &[u8], limit: uint) String !compress.CompressE
         }
     } else if media.equals_ignore_ascii_case("application/x-www-form-urlencoded")
         || media.equals_ignore_ascii_case("multipart/form-data") {
-        let form = ctx.req.form()
-        if form.length >= 1024 {
-            ctx.res.send("too many form fields", 413, "text/plain", spec_close_headers)
+        let _ = ctx.req.parse_form() ! {
+            let status: u16 = E == .too_many_fields ? 413 : 400
+            ctx.res.send("bad form", status, "text/plain", spec_close_headers)
             return
         }
     }
