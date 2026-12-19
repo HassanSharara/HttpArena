@@ -1,0 +1,295 @@
+pub mod db;
+mod fortunes;
+pub mod buffers;
+
+use std::io::Read;
+use bytes::Buf;
+use water_http::{functions_builder, InitControllersRoot, RunServer, WaterController};
+use water_http::http::HttpSenderTrait;
+use water_http::server::ServerConfigurations;
+
+InitControllersRoot! {
+    name:ROOT,
+    holder_type:MainType,
+}
+
+
+
+pub type MainType = u8;
+
+
+
+
+pub fn run_server(){
+
+    let cpu_nums = num_cpus::get();
+
+    // let buffer = buffers::FortunesModels::new();
+
+    println!("start listening on port 8080 while workers count {cpu_nums}");
+    let mut conf = ServerConfigurations::bind("0.0.0.0",8080);
+    #[cfg(feature = "json_plaintext")]
+    {
+        conf.worker_threads_count = cpu_nums * 2 ;
+    }
+    #[cfg(not(feature = "json_plaintext"))]
+    {
+        conf.worker_threads_count = cpu_nums * 1 ;
+    }
+
+    conf.max_cached_buffers_count = 2500;
+    conf.default_write_buffer_size = conf.default_read_buffer_size * 2;
+    conf.max_buffer_size_for_cache = conf.default_write_buffer_size;
+    RunServer!(
+        conf,
+        ROOT,
+        EntryController
+    );
+}
+
+
+fn main(){}
+
+// fn shared_factory()->Pin<Box<dyn Future<Output=SharedType>>>{
+//     Box::pin(async {
+//
+//         // const URL:&'static str = "postgres://postgres:root@localhost:5432/techmpower";
+//         const URL:&'static str = "postgres://benchmarkdbuser:benchmarkdbpass@tfb-database/hello_world";
+//         let  mut pool = DbConnectionPool{
+//             connections:Vec::with_capacity( 1
+//             ),
+//             next:0.into(),
+//             // rt:tokio::runtime::Builder::new_multi_thread().enable_all().worker_threads(cpu_nums).build().unwrap()
+//         };
+//         pool.fill_pool(URL, 1).await;
+//         Rc::new(ThreadSharedStruct{
+//             pg_connection:pool
+//         })
+//     })
+// }
+
+
+
+WaterController! {
+    holder -> super::MainType,
+    name -> EntryController,
+    functions -> {
+
+
+         GET => baseline11 => bs11(cx){
+            let a = cx.get_from_path_query("a")
+            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+            let b = cx.get_from_path_query("a")
+            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+
+            let res = a + b;
+            let mut sender = cx.sender();
+            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Server","water");
+            // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
+            // sender.set_header_ef("Date",date);
+           _=sender.send_data_as_final_response(http::ResponseData::String(
+                res.to_string()
+            )).await;
+        }
+
+
+        POST => baseline11 => bs11_post(context) async {
+             let a = context.get_from_path_query("a")
+            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+            let b = context.get_from_path_query("a")
+            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+
+            let  fr = a + b;
+
+            let mut getter = context.getter();
+            let res = getter.get_body_by_mechanism(ParsingBodyMechanism::JustBytes)
+            .await;
+
+              let b =   unsafe{
+                std::str::from_utf8_unchecked(
+                match res {
+                ParsingBodyResults::FullBody(bytes) => {
+                    match bytes {
+                    IBody::Bytes(b) => {
+                            b
+                        }
+                    _ =>{&[]}
+                    }
+                }
+                _ => {&[]}
+            }
+            )
+            }.parse::<i64>().unwrap_or(0);
+
+
+            let mut sender = context.sender();
+            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Server","water");
+            // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
+            // sender.set_header_ef("Date",date);
+           _=sender.send_data_as_final_response(http::ResponseData::String(
+               ( fr + b ).to_string()
+            )).await;
+        }
+
+
+       pipeline(context)async {
+          let mut sender = context.sender();
+         sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+         _=sender.send_str("Ok").await;
+       }
+
+
+
+
+       POST => echo => echo_body(context)[super::echo_body]
+
+
+        POST => parse => parse(context) {
+
+            let _body =
+            match context.get_body_full_bytes_encoded_or_original().await {
+                Ok(Some(data))=>data,
+                _=>{
+                    _= context.send_status_code_as_final_response(
+                        http::status_code::HttpStatusCode::BAD_REQUEST
+                    ).await;
+                    return
+                }
+            };
+            let mut sender = context.sender();
+             sender.set_header_ef("Content-Type","application/octet-stream");
+            _=sender.send_data_as_final_response(
+               http::ResponseData::Str("ok")
+            ).await;
+        }
+
+
+
+        spec(context){
+            let mut sender =context.sender();
+            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            _= sender.send_str("ok").await;
+        }
+
+        HEAD => spec => spec_head(context){
+            let mut sender = context.sender();
+               sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            _= sender.send_str("ok").await;
+        }
+
+        OPTIONS => spec => spec_options(context){
+            let mut sender = context.sender();
+            sender.set_header_ef("Allow","GET, HEAD, POST, OPTIONS");
+            _= sender.send_data_as_final_response(http::ResponseData::Slice(&[])).await;
+        }
+
+        POST => spec => spec_post(context)[super::echo_body]
+
+
+        GET => spec/headers => get_headers(context) [super::echo_headers]
+        POST => spec/headers => gpost_headers(context) [super::echo_headers]
+
+
+        GET => "async-db" => async_db(context){
+            let min = context.get_from_path_query("min").map(|e|e.parse::<i32>()
+            .unwrap_or(0)).unwrap_or(10);
+            let max = context.get_from_path_query("min").map(|e|e.parse::<i32>().unwrap_or(15)).unwrap_or(0);
+            let limit = context.get_from_path_query("limit").map(|e|e.parse::<i64>().unwrap_or(50)).unwrap_or(0)
+            .clamp(1,50);
+            let rows  =
+            match crate::db::items(min,max,limit).await {
+                Some(data)=>{data}
+                _=>{
+                    _= context.send_status_code_as_final_response(http::status_code::HttpStatusCode::BAD_REQUEST).await;
+                    return
+                }
+            };
+
+            let items :Vec<crate::db::DbItem<'_>> = rows.iter().map(super::db::item)
+            .collect();
+            let db = crate::db::DbList{
+                count:items.len(),
+                items,
+            };
+
+            _= context.send_json(&db).await;
+        }
+
+
+
+        fortunes(context){
+            let res =
+            match crate::fortunes::FortunesTemplate::get_fortunes().await {
+                Some(bytes) => {bytes}
+                _=>{
+                    context.send_status_code_as_final_response(http::status_code::HttpStatusCode::INTERNAL_SERVER_ERROR).await;
+                    return }
+            };
+            let mut sender = context.sender();
+            sender.set_header_ef("Content-Type","text/html; charset=utf-8");
+            _=sender.send_data_as_final_response(http::ResponseData::Slice(&res)).await;
+        }
+
+
+
+
+        GET => delay/{id} => d(context){
+            let sec = id.parse::<u64>().unwrap_or(0);
+            if sec > 0 {
+                tokio::time::sleep(std::time::Duration::from_secs(sec)).await;
+            }
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    id.as_ptr(),
+                    id.len()
+                )
+            };
+            let mut sender = context.sender();
+            sender.set_header_ef("Content-Type","text/plain");
+            _= sender.extend_write_buffer(b"\r\n");
+            _= sender.extend_write_buffer(bytes);
+        }
+
+    }
+}
+
+functions_builder!{
+
+    async fn echo_headers(context){
+        let mut out = String::new();
+        context.headers_for_each(|k,v|{
+        out.push_str(k);
+        out.push_str(": ");
+        out.push_str(&String::from_utf8_lossy(v));
+        out.push('\n');
+        });
+        let mut sender = context.sender();
+        sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+
+        _=sender.send_data_as_final_response(water_http::http::ResponseData::Slice(out.as_bytes())).await;
+    }
+
+    async fn echo_body(context){
+          use water_http::http;
+          use water_http::http::HttpSenderTrait;
+
+           _ =
+            match context.get_body_full_bytes().await {
+                Ok(Some(bytes)) => {bytes}
+                _=>{
+                    _= context.send_status_code_as_final_response(
+                        http::status_code::HttpStatusCode::BAD_REQUEST
+                    ).await;
+                    return
+                }
+            };
+            let body = context.body_bytes_holder.take().unwrap();
+            let mut sender = context.sender();
+            sender.set_header_ef("Content-Type","application/octet-stream");
+            _=sender.send_data_as_final_response(
+               http::ResponseData::Slice(&body)
+            ).await;
+    }
+}
