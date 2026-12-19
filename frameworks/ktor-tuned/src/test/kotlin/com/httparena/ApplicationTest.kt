@@ -4,6 +4,7 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.testing.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -36,7 +37,8 @@ class ApplicationTest {
         crudCache = CrudCache(),
         dataset = dataset,
         postgres = null,
-        keyStore = null
+        keyStore = null,
+        ioDispatcher = Dispatchers.IO
     )
 
     private fun ApplicationTestBuilder.setup(deps: ArenaApplicationDeps = buildTestDeps()) {
@@ -265,6 +267,71 @@ class ApplicationTest {
         val response = client.get("/delay/1000")
         assertEquals(HttpStatusCode.OK.value, response.status.value)
         assertEquals("1000", response.bodyAsText())
+    }
+
+    @Test
+    fun jsonRoundTripExampleTest() = testApplication {
+        setup()
+        val response = client.post("/json?k=2") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"version":4,"tags":["a","b","c","d"],"orders":[{"uid":482913077,"lines":[1,2,3]},{"uid":731004512,"lines":[]}] }""")
+        }
+        assertEquals(HttpStatusCode.OK.value, response.status.value)
+        assertEquals(ContentType.Application.Json.toString(), response.headers[HttpHeaders.ContentType]?.substringBefore(';'))
+        assertEquals(
+            testJson.parseToJsonElement("""{"version":4,"tags":["b","a","d","c"],"orders":[{"uid":731004512,"lines":[]},{"uid":482913077,"lines":[2,1,3]}]}"""),
+            testJson.parseToJsonElement(response.bodyAsText())
+        )
+    }
+
+    @Test
+    fun jsonRootArrayUsesKModuloLengthTest() = testApplication {
+        setup()
+        val response = client.post("/json?k=5") {
+            contentType(ContentType.Application.Json)
+            setBody("[1,2,3,4]")
+        }
+        assertEquals(HttpStatusCode.OK.value, response.status.value)
+        assertEquals(testJson.parseToJsonElement("[1,4,3,2]"), testJson.parseToJsonElement(response.bodyAsText()))
+    }
+
+    @Test
+    fun jsonZeroKReversesEveryArrayTest() = testApplication {
+        setup()
+        val response = client.post("/json?k=0") {
+            contentType(ContentType.Application.Json)
+            setBody("[1,[2,3],4]")
+        }
+        assertEquals(HttpStatusCode.OK.value, response.status.value)
+        assertEquals(testJson.parseToJsonElement("[4,[3,2],1]"), testJson.parseToJsonElement(response.bodyAsText()))
+    }
+
+    @Test
+    fun jsonScalarsAndEmptyContainersArePreservedTest() = testApplication {
+        setup()
+        val body = """{"emptyArray":[],"emptyObject":{},"single":[true],"null":null,"integer":4,"fraction":1.5,"text":"hello"}"""
+        val response = client.post("/json?k=9") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        assertEquals(HttpStatusCode.OK.value, response.status.value)
+        assertEquals(testJson.parseToJsonElement(body), testJson.parseToJsonElement(response.bodyAsText()))
+    }
+
+    @Test
+    fun jsonRejectsNonJsonBodiesTest() = testApplication {
+        setup()
+        val invalidBodies = listOf(
+            "trailing comma" to "[1,]".encodeToByteArray(),
+            "trailing content" to "[1]x".encodeToByteArray()
+        )
+        for ((description, body) in invalidBodies) {
+            val response = client.post("/json?k=1") {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            assertEquals(HttpStatusCode.BadRequest.value, response.status.value, description)
+        }
     }
 
 }

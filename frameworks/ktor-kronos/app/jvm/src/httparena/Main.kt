@@ -27,7 +27,11 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
 import kotlinx.coroutines.delay
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kron.tls.TlsOptions
 import java.io.File
 
@@ -77,36 +81,54 @@ fun Application.module(json: Json, dataset: List<DatasetItem>) {
             call.respond(TextContent(ms, ContentType.Text.Plain))
         }
 
-        route("/json/{count}") {
-            install(Compression) {
-                gzip()
-            }
-            install(ContentNegotiation) {
-                json(json)
-            }
-            get {
-                if (dataset.isEmpty()) {
-                    call.respondText("Dataset not loaded", ContentType.Text.Plain, HttpStatusCode.InternalServerError)
-                    return@get
+        route("/json") {
+            // JSON round-trip
+            // https://www.http-arena.com/docs/test-profiles/h1/json/implementation/
+            post {
+                val k = call.request.queryParameters["k"]?.toLongOrNull() ?: 0L
+                val document = try {
+                    json.parseToJsonElement(call.receive<ByteArray>().decodeToString())
+                } catch (_: IllegalArgumentException) {
+                    call.respondText("Invalid JSON", ContentType.Text.Plain, HttpStatusCode.BadRequest)
+                    return@post
                 }
+                call.respondText(
+                    json.encodeToString(JsonElement.serializer(), document.reorder(k)),
+                    ContentType.Application.Json
+                )
+            }
 
-                val count = (call.pathParameters["count"]?.toIntOrNull() ?: 0).coerceIn(0, dataset.size)
-                val m = call.request.queryParameters["m"]?.toIntOrNull() ?: 1
-                val items = List(count) { i ->
-                    val d = dataset[i]
-                    ProcessedItem(
-                        id = d.id,
-                        name = d.name,
-                        category = d.category,
-                        price = d.price,
-                        quantity = d.quantity,
-                        active = d.active,
-                        tags = d.tags,
-                        rating = d.rating,
-                        total = d.price.toLong() * d.quantity * m,
-                    )
+            route("{count}") {
+                install(Compression) {
+                    gzip()
                 }
-                call.respond(JsonResponse(items = items, count = count))
+                install(ContentNegotiation) {
+                    json(json)
+                }
+                get {
+                    if (dataset.isEmpty()) {
+                        call.respondText("Dataset not loaded", ContentType.Text.Plain, HttpStatusCode.InternalServerError)
+                        return@get
+                    }
+
+                    val count = (call.pathParameters["count"]?.toIntOrNull() ?: 0).coerceIn(0, dataset.size)
+                    val m = call.request.queryParameters["m"]?.toIntOrNull() ?: 1
+                    val items = List(count) { i ->
+                        val d = dataset[i]
+                        ProcessedItem(
+                            id = d.id,
+                            name = d.name,
+                            category = d.category,
+                            price = d.price,
+                            quantity = d.quantity,
+                            active = d.active,
+                            tags = d.tags,
+                            rating = d.rating,
+                            total = d.price.toLong() * d.quantity * m,
+                        )
+                    }
+                    call.respond(JsonResponse(items = items, count = count))
+                }
             }
         }
 
@@ -144,3 +166,19 @@ private fun ApplicationCall.sumQueryParams(): Long {
 
 private suspend fun ApplicationCall.respondNumber(value: Long) =
     respond(TextContent(value.toString(), ContentType.Text.Plain))
+
+private fun JsonElement.reorder(k: Long): JsonElement = when (this) {
+    is JsonArray -> {
+        val size = size
+        if (size < 2) {
+            JsonArray(map { it.reorder(k) })
+        } else {
+            val shift = ((k % size.toLong() + size) % size).toInt()
+            JsonArray(List(size) { index ->
+                this[size - 1 - ((index - shift + size) % size)].reorder(k)
+            })
+        }
+    }
+    is JsonObject -> JsonObject(mapValues { it.value.reorder(k) })
+    else -> this
+}
