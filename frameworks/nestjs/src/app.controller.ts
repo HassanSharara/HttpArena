@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Controller, Get, Header, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { readFileSync } from 'node:fs';
 
@@ -61,6 +61,7 @@ export class AppController {
   }
 
   @Post('baseline11')
+  @HttpCode(200)
   @Header('Content-Type', 'text/plain')
   async baselinePost(
     @Query() query: Record<string, unknown>,
@@ -90,6 +91,7 @@ export class AppController {
   // `isObject(body) ? res.json(body) : res.send(String(body))`, and a Buffer is
   // an object - so a returned Buffer comes back as {"type":"Buffer","data":[...]}.
   @Post('echo')
+  @HttpCode(200)
   async echoBody(@Req() req: Request, @Res() res: Response): Promise<void> {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
