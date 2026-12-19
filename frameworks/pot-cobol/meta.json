@@ -1,0 +1,8 @@
+{
+  "display_name": "pot-cobol",
+  "language": "COBOL",
+  "description": "An HTCPCP coffee pot in COBOL (GnuCOBOL 3.2) for the December Hackathon: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call CALLed from COBOL into the C library.",
+  "enabled": true,
+  "tests": ["htcpcp"],
+  "maintainers": []
+}

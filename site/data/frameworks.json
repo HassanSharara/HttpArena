@@ -2277,6 +2277,13 @@
       "response": true
     }
   },
+  "pot-cobol": {
+    "dir": "pot-cobol",
+    "description": "An HTCPCP coffee pot in COBOL (GnuCOBOL 3.2) for the December Hackathon: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call CALLed from COBOL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "Proa": {
     "dir": "proa",
     "description": "Compiled Proa HTML components served over thread-per-core Axum/Hyper workers with mimalloc v2, sonic-rs JSON serialization, thread-local libdeflater gzip compression, TLS 1.3 (AES-128-GCM via aws-lc-rs) for HTTP/1.1 (:8081), HTTP/2 (:8443), h2c (:8082), HTTP/3/QUIC via quinn+h3 (:8443/udp), gRPC, batched WebSocket echo, and per-worker deadpool-postgres pools.",
