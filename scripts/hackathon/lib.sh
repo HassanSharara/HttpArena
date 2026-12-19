@@ -14,9 +14,20 @@ source "$HK_DIR/../lib/tools/gcannon.sh"
 
 # The profile, in profiles.sh's format: no pipelining, 25 requests a connection (gcannon moves
 # a connection to the next template when it reconnects, so the connections walk all of them),
-# the server on the usual half of the bench host, 4,096 connections (HK_CONNS: fewer, on a
-# laptop).
-PROFILES[htcpcp]="1|25|0-31,64-95|${HK_CONNS:-4096}|htcpcp"
+# 4,096 connections (HK_CONNS: fewer, on a laptop), and a split of its own. A pot does little
+# work per request, so on the usual half of the bench host the fastest pots run into what
+# gcannon and the kernel can push through 4,096 connections, and tie there. The server gets
+# 16 cores, CCX 0-3 with their SMT siblings (CPU N's sibling is N+64), and gcannon the other
+# 48, CCX 4-15, with a thread for each of their 96 CPUs. On a box with fewer than 128 CPUs
+# both keep the main harness's fallback: the server's cpuset does not fit, so it gets every
+# CPU, and gcannon the upper half.
+HK_SERVER_CPUS="${HK_SERVER_CPUS:-0-15,64-79}"
+if [ "$_AVAIL_CORES" -ge 128 ]; then
+    GCANNON_CPUS="${HK_GCANNON_CPUS:-16-63,80-127}"
+    THREADS="${HK_THREADS:-96}"
+    export GCANNON_CPUS
+fi
+PROFILES[htcpcp]="1|25|$HK_SERVER_CPUS|${HK_CONNS:-4096}|htcpcp"
 
 HK_SEED="${HK_SEED:-2026}"          # the templates, and the placeholders' values in them
 HK_TEMPLATES="${HK_TEMPLATES:-256}"

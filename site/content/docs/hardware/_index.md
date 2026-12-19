@@ -104,6 +104,8 @@ Some profiles deviate from that split:
 
 **The database profiles** (`async-db`, `fortunes`): the box is split three ways - the server on `0-15,64-79`, the load generator on `16-31,80-95` with 32 threads, and Postgres on `32-63,96-127`. See [Database](../test-profiles/database/#cpu-layout).
 
+**The December Hackathon's `htcpcp`**: the server on `0-15,64-79` (16 phys, CCX 0–3), and gcannon on `16-63,80-127` (48 phys, CCX 4–15) with 96 threads. A pot does little work per request, so on the usual split the fastest ones reach what the generator and the kernel can push through 4,096 connections; a quarter of the box keeps the server the limit.
+
 **The gateway stacks** also use the Postgres sidecar, and leave it unpinned: the kernel schedules it, and it typically lands on the server's CCXs, which keeps the request path's data in a shared L3.
 
 **Multi-service stacks** (`gateway-64`, `gateway-h3`, `production-stack`): the entry's compose file splits the same 64 logical CPUs (`0-31,64-95`) across its services. The split is the entry's choice. The reference production-stack entry uses:

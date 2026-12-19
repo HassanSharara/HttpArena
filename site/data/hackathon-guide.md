@@ -175,7 +175,7 @@ Then open a pull request from your fork to `http-arena/HttpArena`, and tick *All
 
 ## Ranking
 
-At {{deadline_time}} on {{deadline_day}} the pull requests are merged, and every entry is benchmarked again, back to back on the same machine: the bench host every HttpArena result comes from, an AMD Ryzen Threadripper PRO 3995WX with 64 cores. The entry gets half of its cores, and gcannon the other half. See [Hardware](/docs/hardware/).
+At {{deadline_time}} on {{deadline_day}} the pull requests are merged, and every entry is benchmarked again, back to back on the same machine: the bench host every HttpArena result comes from, an AMD Ryzen Threadripper PRO 3995WX with 64 cores. The entry gets 16 of them, with their 32 hardware threads (`0-15,64-79`), and gcannon the other 48 (`16-63,80-127`), so the load generator is never what limits a pot. See [Hardware](/docs/hardware/).
 
 - Each entry first passes a quick validation. One that fails isn't benchmarked.
 - A warm-up, then three measured runs of 10 seconds: the best one counts.
@@ -205,7 +205,7 @@ Not until the end. A pull request is public, and so is the code in it. To keep y
 
 ### What machine runs the final benchmark?
 
-The bench host every HttpArena result comes from, an AMD Ryzen Threadripper PRO 3995WX with 64 cores: your pot gets half of it, and gcannon the other half. See [Hardware](/docs/hardware/).
+The bench host every HttpArena result comes from, an AMD Ryzen Threadripper PRO 3995WX with 64 cores: your pot gets 16 of them, with their 32 hardware threads, and gcannon the other 48. See [Hardware](/docs/hardware/).
 
 ### What counts, and what doesn't?
 
