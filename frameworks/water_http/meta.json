@@ -25,5 +25,7 @@
     "async-db",
     "fortunes"
   ],
-  "maintainers": []
+  "maintainers": [
+    "HassanSharara"
+  ]
 }
