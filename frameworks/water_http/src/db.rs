@@ -241,7 +241,7 @@ pub struct DbItem<'a> {
 
 #[derive(Serialize)]
 pub struct DbList<'a> {
-    pub items: Vec<DbItem<'a>>,
+    pub items: crate::buffers::DbItemsModels<'a>,
     pub count: usize,
 }
 
@@ -284,13 +284,13 @@ pub async fn items(min: i32, max: i32, limit: i64) -> Option<Vec<Row>> {
 }
 
 /// Turns the rows from [`items`] into the JSON body.
-pub fn list(rows: &[Row]) -> DbList<'_> {
-    let items: Vec<_> = rows.iter().map(item).collect();
-    DbList {
-        count: items.len(),
-        items,
-    }
-}
+// pub fn list(rows: &[Row]) -> DbList<'_> {
+//     let items: Vec<_> = rows.iter().map(item).collect();
+//     DbList {
+//         count: items.len(),
+//         items,
+//     }
+// }
 
 /// Query parameters with the same defaults and limits as the actix version.
 pub fn price_range(min: Option<i32>, max: Option<i32>, limit: Option<i32>) -> (i32, i32, i64) {

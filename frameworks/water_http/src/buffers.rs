@@ -20,6 +20,26 @@
 //! // models and html are recycled here
 //! ```
 //!
+//! `DbItemsModels` also implements `serde::Serialize`, as a plain JSON array, so
+//! it can sit directly inside a response struct:
+//!
+//! ```ignore
+//! #[derive(Serialize)]
+//! pub struct DbList<'a> {
+//!     pub items: DbItemsModels<'a>,
+//!     pub count: usize,
+//! }
+//!
+//! let rows = items(min, max, limit).await?;           // rows first
+//! let mut models = DbItemsModels::new();
+//! models.extend(rows.iter().map(item));
+//! let list = DbList { count: models.len(), items: models };
+//!
+//! let mut json = DbItemsBytes::new();
+//! sonic_rs::to_writer(BytesMuteWriter(&mut *json), &list).ok()?;
+//! // `list` (and its models vec) and `json` are recycled when they drop
+//! ```
+//!
 //! NOTE on the two `Models` guards: they hold items that borrow from the
 //! database rows, so create them AFTER the rows. Locals drop in reverse order,
 //! so the guard then goes away (and recycles its empty `Vec`) before the rows
@@ -188,6 +208,9 @@ recycled_bytes!(
 
 /// Generates a thread-local cache and a guard for `Vec<$item<'a>>`.
 ///
+/// Attributes placed before the guard name (docs, `#[derive(...)]`, ...) are
+/// put on the generated struct.
+///
 /// The cache stores the vectors as `Vec<$item<'static>>`, always EMPTY, so no
 /// reference can outlive the rows it pointed into:
 /// - 'static -> 'a (taking one out) is a plain covariant coercion, no `unsafe`,
@@ -323,6 +346,10 @@ recycled_models!(
 recycled_models!(
     /// The `DbItem` models of one `/async-db` response, a `Vec<DbItem>` that
     /// returns to the thread-local cache when dropped.
+    ///
+    /// Serializes as a plain JSON array of its items (`transparent`).
+    #[derive(serde::Serialize)]
+    #[serde(transparent)]
     DbItemsModels, DB_ITEMS_MODELS_CACHE, DbItem,
     default_capacity: DB_ITEMS_MODELS_DEFAULT_CAPACITY,
     max_kept_capacity: DB_ITEMS_MODELS_MAX_KEPT_CAPACITY,
@@ -346,6 +373,19 @@ mod tests {
 
     recycled_models!(
         TestModels, TEST_MODELS_CACHE, Item,
+        default_capacity: 4,
+        max_kept_capacity: 64,
+        max_cached: 2,
+    );
+
+    // same, but serializable, to test the attributes forwarded by the macro
+    #[derive(serde::Serialize)]
+    pub struct SerItem<'a>(pub &'a str);
+
+    recycled_models!(
+        #[derive(serde::Serialize)]
+        #[serde(transparent)]
+        SerModels, SER_MODELS_CACHE, SerItem,
         default_capacity: 4,
         max_kept_capacity: 64,
         max_cached: 2,
@@ -436,6 +476,28 @@ mod tests {
             item.0 = "z";
         }
         assert!(items.iter().all(|i| i.0 == "z"));
+    }
+
+    #[test]
+    fn models_guard_serializes_as_a_plain_array() {
+        let text = String::from("a b");
+        let mut models = SerModels::new();
+        for word in text.split(' ') {
+            models.push(SerItem(word));
+        }
+        assert_eq!(serde_json::to_string(&models).unwrap(), r#"["a","b"]"#);
+
+        // and nested inside another struct
+        #[derive(serde::Serialize)]
+        struct Wrapper<'a> {
+            items: SerModels<'a>,
+            count: usize,
+        }
+        let wrapper = Wrapper { count: models.len(), items: models };
+        assert_eq!(
+            serde_json::to_string(&wrapper).unwrap(),
+            r#"{"items":["a","b"],"count":2}"#
+        );
     }
 
     #[test]

@@ -220,12 +220,17 @@ WaterController! {
                     return
                 }
             };
+            let mut buffer = crate::buffers::DbItemsModels::with_capacity(rows.len());
+            // let items :Vec<crate::db::DbItem<'_>> = rows.iter().map(super::db::item)
+            // .collect();
+            buffer.clear();
+            rows.iter().for_each(|r|{
+                buffer.push(crate::db::item(r))
+            });
 
-            let items :Vec<crate::db::DbItem<'_>> = rows.iter().map(super::db::item)
-            .collect();
             let db = crate::db::DbList{
-                count:items.len(),
-                items,
+                count:buffer.len(),
+                items:buffer,
             };
 
             _= context.send_json(&db).await;
