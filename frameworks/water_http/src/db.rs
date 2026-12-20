@@ -13,10 +13,15 @@
 //! 3. the HTTP handlers then just call [`items`] / [`fortunes`], which use the
 //!    connections of the thread they run on. A connection never leaves its thread.
 //!
+//! Logging: when a thread's pool is opened it prints one line, for example
+//! `[db] thread ThreadId(5): 28/32 connections ready, 4 failed (last error: ...)`.
+//! [`pool_status`] and [`print_pool_status`] show the live numbers later.
+//!
 //! Needs: `tokio` (features `rt`, `time`, `sync`), `tokio-postgres`
 //! (feature `with-serde_json-1`), `serde` (feature `derive`) and `serde_json`.
 
 use std::cell::Cell;
+use std::fmt;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -63,20 +68,56 @@ pub struct PgConnection {
 impl PgConnection {
     /// Connects (5 s timeout) and prepares the statements.
     pub async fn connect(db_url: &str) -> Result<PgConnection, ()> {
-        let (cl, conn) = tokio::time::timeout(Duration::from_secs(5), connect(db_url, NoTls))
-            .await
-            .map_err(|_| ())?
-            .map_err(|_| ())?;
+        Self::try_connect(db_url).await.map_err(|_| ())
+    }
+
+    /// Same as [`PgConnection::connect`] but the error says what went wrong.
+    pub async fn try_connect(db_url: &str) -> Result<PgConnection, String> {
+        let (cl, conn) =
+            match tokio::time::timeout(Duration::from_secs(5), connect(db_url, NoTls)).await {
+                Err(_) => return Err("connect timed out after 5 s".to_string()),
+                Ok(Err(e)) => return Err(format!("connect failed: {e}")),
+                Ok(Ok(pair)) => pair,
+            };
 
         // drives the socket until the client is dropped
         _ = tokio::task::spawn(async move {
             let _ = conn.await;
         });
 
-        let fortune = cl.prepare(FORTUNES_QUERY).await.map_err(|_| ())?;
-        let items = cl.prepare(ITEMS_QUERY).await.map_err(|_| ())?;
+        let fortune = cl
+            .prepare(FORTUNES_QUERY)
+            .await
+            .map_err(|e| format!("preparing the fortunes query failed: {e}"))?;
+        let items = cl
+            .prepare(ITEMS_QUERY)
+            .await
+            .map_err(|e| format!("preparing the items query failed: {e}"))?;
 
         Ok(PgConnection { cl, fortune, items })
+    }
+}
+
+/// How the connections of one pool are doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PoolStatus {
+    /// connections the pool tried to open
+    pub requested: usize,
+    /// opened and still alive
+    pub valid: usize,
+    /// opened, but closed since (the server dropped them)
+    pub closed: usize,
+    /// never opened, even after the retries
+    pub failed: usize,
+}
+
+impl fmt::Display for PoolStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}/{} connections valid, {} closed, {} failed to open",
+            self.valid, self.requested, self.closed, self.failed
+        )
     }
 }
 
@@ -86,6 +127,9 @@ impl PgConnection {
 pub struct DbConnectionPool {
     connections: Vec<Rc<PgConnection>>,
     next: Cell<usize>,
+    requested: usize,
+    failed: usize,
+    last_error: Option<String>,
 }
 
 impl DbConnectionPool {
@@ -94,10 +138,13 @@ impl DbConnectionPool {
         DbConnectionPool {
             connections: Vec::with_capacity(size),
             next: Cell::new(0),
+            requested: size,
+            failed: 0,
+            last_error: None,
         }
     }
 
-    /// Number of open connections.
+    /// Number of connections that were opened.
     #[inline(always)]
     pub fn len(&self) -> usize {
         self.connections.len()
@@ -107,6 +154,22 @@ impl DbConnectionPool {
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
         self.connections.is_empty()
+    }
+
+    /// Valid, closed and failed connection counts right now.
+    pub fn status(&self) -> PoolStatus {
+        let valid = self.connections.iter().filter(|c| !c.cl.is_closed()).count();
+        PoolStatus {
+            requested: self.requested,
+            valid,
+            closed: self.connections.len() - valid,
+            failed: self.failed,
+        }
+    }
+
+    /// The error of the last connection that could not be opened, if any.
+    pub fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
     }
 
     /// The next connection, round-robin.
@@ -120,27 +183,38 @@ impl DbConnectionPool {
     }
 
     /// Opens `size` connections, each retried up to 5 times. Connections that
-    /// still fail are skipped, so the pool can end up smaller than `size`
-    /// (or empty).
+    /// still fail are skipped (and counted, see [`DbConnectionPool::status`]),
+    /// so the pool can end up smaller than `size` (or empty).
     pub async fn fill_pool(&mut self, url: &'static str, size: usize) {
         let mut tasks = Vec::with_capacity(size);
         for _ in 0..size {
             tasks.push(tokio::task::spawn(async move {
+                let mut last_error = String::new();
                 for attempt in 0..5 {
-                    match PgConnection::connect(url).await {
+                    match PgConnection::try_connect(url).await {
                         Ok(conn) => return Ok(conn),
-                        Err(_) if attempt < 4 => {
-                            tokio::time::sleep(Duration::from_millis(100)).await;
+                        Err(e) => {
+                            last_error = e;
+                            if attempt < 4 {
+                                tokio::time::sleep(Duration::from_millis(100)).await;
+                            }
                         }
-                        Err(_) => return Err(()),
                     }
                 }
-                Err(())
+                Err(last_error)
             }));
         }
         for t in tasks {
-            if let Ok(Ok(conn)) = t.await {
-                self.connections.push(Rc::new(conn));
+            match t.await {
+                Ok(Ok(conn)) => self.connections.push(Rc::new(conn)),
+                Ok(Err(e)) => {
+                    self.failed += 1;
+                    self.last_error = Some(e);
+                }
+                Err(e) => {
+                    self.failed += 1;
+                    self.last_error = Some(format!("connect task failed: {e}"));
+                }
             }
         }
     }
@@ -165,8 +239,17 @@ fn database_url() -> Option<&'static str> {
     })
 }
 
+/// `ThreadId(n)` of the calling thread, for the log lines.
+fn thread_tag() -> String {
+    format!("{:?}", std::thread::current().id())
+}
+
 async fn open() -> Result<Rc<DbConnectionPool>, ()> {
-    let url = database_url().ok_or(())?;
+    let tag = thread_tag();
+    let Some(url) = database_url() else {
+        eprintln!("[db] thread {tag}: DATABASE_URL is not set, queries will fail");
+        return Err(());
+    };
     let max_conn = std::env::var("DATABASE_MAX_CONN")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
@@ -177,8 +260,21 @@ async fn open() -> Result<Rc<DbConnectionPool>, ()> {
     let mut pool = DbConnectionPool::with_capacity(size);
     pool.fill_pool(url, size).await;
 
+    let status = pool.status();
+    match pool.last_error() {
+        Some(error) => eprintln!(
+            "[db] thread {tag}: {}/{} connections ready, {} failed (last error: {error})",
+            status.valid, status.requested, status.failed
+        ),
+        None => println!(
+            "[db] thread {tag}: {}/{} connections ready",
+            status.valid, status.requested
+        ),
+    }
+
     // `get_connection` takes `% len`, so an empty pool must never be stored
     if pool.is_empty() {
+        eprintln!("[db] thread {tag}: no connection could be opened, queries will fail");
         return Err(());
     }
     Ok(Rc::new(pool))
@@ -191,6 +287,21 @@ async fn open() -> Result<Rc<DbConnectionPool>, ()> {
 pub async fn worker_pool() -> Option<Rc<DbConnectionPool>> {
     let cell = POOL.with(Rc::clone);
     cell.get_or_try_init(open).await.ok().cloned()
+}
+
+/// The calling thread's connection counts right now, or `None` when its pool
+/// has not been opened (yet).
+pub fn pool_status() -> Option<PoolStatus> {
+    POOL.with(|cell| cell.get().map(|pool| pool.status()))
+}
+
+/// Prints [`pool_status`] of the calling thread, one line.
+pub fn print_pool_status() {
+    let tag = thread_tag();
+    match pool_status() {
+        Some(status) => println!("[db] thread {tag}: {status}"),
+        None => println!("[db] thread {tag}: no pool opened"),
+    }
 }
 
 /// Starts opening the calling thread's connections in a background tokio task
@@ -283,7 +394,9 @@ pub async fn items(min: i32, max: i32, limit: i64) -> Option<Vec<Row>> {
     conn.cl.query(&conn.items, &params).await.ok()
 }
 
-/// Turns the rows from [`items`] into the JSON body.
+// The old way of building the body, replaced by `DbItemsModels`
+// (see `DbList` above and the example handler at the bottom).
+//
 // pub fn list(rows: &[Row]) -> DbList<'_> {
 //     let items: Vec<_> = rows.iter().map(item).collect();
 //     DbList {
@@ -318,6 +431,31 @@ mod tests {
         assert!(pool.is_empty());
         assert_eq!(pool.len(), 0);
     }
+
+    #[test]
+    fn empty_pool_status_counts_the_request_only() {
+        let pool = DbConnectionPool::with_capacity(4);
+        assert_eq!(
+            pool.status(),
+            PoolStatus { requested: 4, valid: 0, closed: 0, failed: 0 }
+        );
+        assert!(pool.last_error().is_none());
+    }
+
+    #[test]
+    fn status_display() {
+        let status = PoolStatus { requested: 32, valid: 28, closed: 1, failed: 3 };
+        assert_eq!(
+            status.to_string(),
+            "28/32 connections valid, 1 closed, 3 failed to open"
+        );
+    }
+
+    #[test]
+    fn no_pool_means_no_status() {
+        // this test thread never opened a pool
+        assert!(pool_status().is_none());
+    }
 }
 
 // ----------------------------------------------------------------------
@@ -330,8 +468,11 @@ mod tests {
 //     name -> DbController,
 //     functions -> {
 //         GET "async-db" async_db(context) {
-//             let q = |key: &str| context.get_from_query(key).and_then(|v| v.parse::<i32>().ok());
-//             let (min, max, limit) = price_range(q("min"), q("max"), q("limit"));
+//             let (min, max, limit) = price_range(
+//                 context.get_from_path_query("min").and_then(|v| v.parse().ok()),
+//                 context.get_from_path_query("max").and_then(|v| v.parse().ok()),
+//                 context.get_from_path_query("limit").and_then(|v| v.parse().ok()),
+//             );
 //
 //             let Some(rows) = items(min, max, limit).await else {
 //                 _ = context
@@ -341,9 +482,11 @@ mod tests {
 //                     .await;
 //                 return;
 //             };
-//             let body = list(&rows);
-//             let mut sender = context.sender();
-//             _ = sender.send_json(&body).await;
+//             // rows first, then the guard that borrows from them
+//             let mut models = crate::buffers::DbItemsModels::with_capacity(rows.len());
+//             models.extend(rows.iter().map(item));
+//             let body = DbList { count: models.len(), items: models };
+//             _ = context.send_json(&body).await;
 //         }
 //     }
 // }
