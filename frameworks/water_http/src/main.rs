@@ -8,6 +8,10 @@ use bytes::Buf;
 use water_http::{functions_builder, InitControllersRoot, RunServer, WaterController};
 use water_http::http::HttpSenderTrait;
 use water_http::server::ServerConfigurations;
+use mimalloc::MiMalloc;
+
+#[global_allocator]
+static GLOBAL: MiMalloc = MiMalloc;
 
 InitControllersRoot! {
     name:ROOT,
