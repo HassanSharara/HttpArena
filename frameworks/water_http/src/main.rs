@@ -49,10 +49,10 @@ pub fn run_server(){
         conf.worker_threads_count = cpu_nums * 1 ;
     }
     //
-    // conf.max_cached_buffers_count = 2500;
-    // conf.default_write_buffer_size = conf.default_read_buffer_size * 2;
-    // conf.max_buffer_size_for_cache = conf.default_write_buffer_size;
-    db::set_workers(conf.worker_threads_count);
+    conf.max_cached_buffers_count = 100;
+    conf.default_write_buffer_size = 1024 * 2;
+    conf.max_buffer_size_for_cache = 1024 * 4 ;
+    // db::set_workers(conf.worker_threads_count);
     RunServer!(
         conf,
         ROOT,
