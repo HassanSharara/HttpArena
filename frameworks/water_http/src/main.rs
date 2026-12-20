@@ -4,6 +4,7 @@ pub mod buffers;
 
 use std::io::Read;
 use std::pin::Pin;
+use std::rc::Rc;
 use bytes::Buf;
 use water_http::{functions_builder, InitControllersRoot, RunServer, WaterController};
 use water_http::http::HttpSenderTrait;
@@ -16,12 +17,15 @@ static GLOBAL: MiMalloc = MiMalloc;
 InitControllersRoot! {
     name:ROOT,
     holder_type:MainType,
-    shared_type:ThreadSharedStruct,
+    shared_type:SharedType,
 }
 
 #[derive(Clone)]
-pub struct ThreadSharedStruct;
+pub struct ThreadSharedStruct {
+    pub pg_connection: Option<Rc<db::DbConnectionPool>>,
+}
 
+pub type SharedType = Rc<ThreadSharedStruct>;
 
 pub type MainType = u8;
 
@@ -48,6 +52,7 @@ pub fn run_server(){
     conf.max_cached_buffers_count = 2500;
     conf.default_write_buffer_size = conf.default_read_buffer_size * 2;
     conf.max_buffer_size_for_cache = conf.default_write_buffer_size;
+    db::set_workers(conf.worker_threads_count);
     RunServer!(
         conf,
         ROOT,
@@ -56,10 +61,11 @@ pub fn run_server(){
     );
 }
 
- fn get_shared()->Pin<Box<dyn Future<Output=ThreadSharedStruct>>>{
+fn get_shared()->Pin<Box<dyn Future<Output=SharedType>>>{
     Box::pin(async{
-        _=db::init_thread().await;
-        ThreadSharedStruct
+        Rc::new(ThreadSharedStruct {
+            pg_connection: db::worker_pool().await,
+        })
     })
 }
 
@@ -89,7 +95,7 @@ fn main(){
 
 WaterController! {
     holder -> super::MainType,
-    shared -> super::ThreadSharedStruct,
+    shared -> super::SharedType,
     name -> EntryController,
     functions -> {
 
@@ -211,16 +217,21 @@ WaterController! {
 
 
         GET => "async-db" => async_db(context){
-            let min = context.get_from_path_query("min").map(|e|e.parse::<i32>()
-            .unwrap_or(0)).unwrap_or(10);
-            let max = context.get_from_path_query("min").map(|e|e.parse::<i32>().unwrap_or(15)).unwrap_or(0);
-            let limit = context.get_from_path_query("limit").map(|e|e.parse::<i64>().unwrap_or(50)).unwrap_or(0)
-            .clamp(1,50);
+            let (min, max, limit) = crate::db::price_range(
+                context.get_from_path_query("min").and_then(|v| v.parse().ok()),
+                context.get_from_path_query("max").and_then(|v| v.parse().ok()),
+                context.get_from_path_query("limit").and_then(|v| v.parse().ok()),
+            );
+            let shared = context.thread_shared_struct.clone().unwrap();
+            let Some(pool) = shared.pg_connection.as_ref() else {
+                _= context.send_status_code_as_final_response(http::status_code::HttpStatusCode::INTERNAL_SERVER_ERROR).await;
+                return
+            };
             let rows  =
-            match crate::db::items(min,max,limit).await {
+            match crate::db::items_from(pool, min, max, limit).await {
                 Some(data)=>{data}
                 _=>{
-                    _= context.send_status_code_as_final_response(http::status_code::HttpStatusCode::BAD_REQUEST).await;
+                    _= context.send_status_code_as_final_response(http::status_code::HttpStatusCode::INTERNAL_SERVER_ERROR).await;
                     return
                 }
             };
@@ -237,14 +248,26 @@ WaterController! {
                 items:buffer,
             };
 
-            _= context.send_json(&db).await;
+            let mut json = crate::buffers::DbItemsBytes::new();
+            if sonic_rs::to_writer(crate::fortunes::BytesMuteWriter(&mut *json), &db).is_err() {
+                _= context.send_status_code_as_final_response(http::status_code::HttpStatusCode::INTERNAL_SERVER_ERROR).await;
+                return
+            }
+            let mut sender = context.sender();
+            sender.set_header_ef("Content-Type", "application/json");
+            _=sender.send_data_as_final_response(http::ResponseData::Slice(&json)).await;
         }
 
 
 
         fortunes(context){
+            let shared = context.thread_shared_struct.clone().unwrap();
+            let Some(pool) = shared.pg_connection.as_ref() else {
+                context.send_status_code_as_final_response(http::status_code::HttpStatusCode::INTERNAL_SERVER_ERROR).await;
+                return
+            };
             let res =
-            match crate::fortunes::FortunesTemplate::get_fortunes().await {
+            match crate::fortunes::FortunesTemplate::get_fortunes(pool).await {
                 Some(bytes) => {bytes}
                 _=>{
                     context.send_status_code_as_final_response(http::status_code::HttpStatusCode::INTERNAL_SERVER_ERROR).await;

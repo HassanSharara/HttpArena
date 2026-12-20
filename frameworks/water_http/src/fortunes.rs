@@ -9,7 +9,7 @@ use water_buffer::WaterBuffer;
 use yarte::TemplateBytes;
 
 use crate::buffers::{FortunesBytes, FortunesModels};
-use crate::db;
+use crate::db::{self, DbConnectionPool};
 
 pub struct Fortune<'a> {
     pub id: i32,
@@ -25,16 +25,19 @@ pub struct FortunesTemplate<'a> {
 impl<'a> FortunesTemplate<'a> {
     /// Queries the fortunes and renders the page into a pooled buffer.
     /// `None` without a database or on a database error.
-    pub async fn get_fortunes() -> Option<FortunesBytes> {
+    pub async fn get_fortunes(pool: &DbConnectionPool) -> Option<FortunesBytes> {
         let mut buffer = FortunesBytes::with_capacity(32 * 1024);
-        Self::write_into_buffer(&mut buffer).await?;
+        Self::write_into_buffer(pool, &mut buffer).await?;
         Some(buffer)
     }
 
     /// Queries the fortunes and renders the page into `buffer`.
-    pub async fn write_into_buffer(buffer: &mut FortunesBytes) -> Option<()> {
+    pub async fn write_into_buffer(
+        pool: &DbConnectionPool,
+        buffer: &mut FortunesBytes,
+    ) -> Option<()> {
         // rows first: the models borrow from them, so they must be dropped last
-        let rows = db::fortunes().await?;
+        let rows = db::fortunes_from(pool).await?;
 
         let mut models = FortunesModels::with_capacity(rows.len());
         models.extend(rows.iter().map(|r| Fortune {

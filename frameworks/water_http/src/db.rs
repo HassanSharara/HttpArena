@@ -263,7 +263,7 @@ impl DbConnectionPool {
 /// Call it once, before your threads start. Without it every thread assumes it
 /// is the only one and opens all of `DATABASE_MAX_CONN` connections.
 pub fn set_workers(workers: usize) {
-    let _ = WORKERS.set(workers.max(2));
+    let _ = WORKERS.set(workers.max(1));
 }
 
 fn database_url() -> Option<&'static str> {
@@ -415,6 +415,10 @@ pub fn item(row: &Row) -> DbItem<'_> {
 /// a database error.
 pub async fn fortunes() -> Option<Vec<Row>> {
     let pool = worker_pool().await?;
+    fortunes_from(&pool).await
+}
+
+pub async fn fortunes_from(pool: &DbConnectionPool) -> Option<Vec<Row>> {
     let conn = pool.get_connection();
     conn.cl.query(&conn.fortune, &[]).await.ok()
 }
@@ -424,6 +428,15 @@ pub async fn fortunes() -> Option<Vec<Row>> {
 /// failed query is counted as one instead of passing for an empty result.
 pub async fn items(min: i32, max: i32, limit: i64) -> Option<Vec<Row>> {
     let pool = worker_pool().await?;
+    items_from(&pool, min, max, limit).await
+}
+
+pub async fn items_from(
+    pool: &DbConnectionPool,
+    min: i32,
+    max: i32,
+    limit: i64,
+) -> Option<Vec<Row>> {
     let conn = pool.get_connection();
     let params: [&(dyn ToSql + Sync); 3] = [&min, &max, &limit];
     conn.cl.query(&conn.items, &params).await.ok()
@@ -458,6 +471,18 @@ mod tests {
         assert_eq!(price_range(None, None, None), (10, 50, 50));
         assert_eq!(price_range(Some(1), Some(2), Some(0)), (1, 2, 1));
         assert_eq!(price_range(None, None, Some(1000)), (10, 50, 50));
+    }
+
+    #[test]
+    fn db_list_serializes_into_the_recycled_json_buffer() {
+        let body = DbList {
+            items: crate::buffers::DbItemsModels::new(),
+            count: 0,
+        };
+        let mut json = crate::buffers::DbItemsBytes::new();
+        sonic_rs::to_writer(crate::fortunes::BytesMuteWriter(&mut *json), &body).unwrap();
+
+        assert_eq!(&json[..], br#"{"items":[],"count":0}"#);
     }
 
     #[test]
