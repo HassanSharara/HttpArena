@@ -59,7 +59,9 @@ pub fn run_server(){
     })
 }
 
-fn main(){}
+fn main(){
+    run_server();
+}
 
 // fn shared_factory()->Pin<Box<dyn Future<Output=SharedType>>>{
 //     Box::pin(async {
