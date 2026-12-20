@@ -1609,6 +1609,7 @@ name = "water_http"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "futures-util",
  "mimalloc",
  "nanorand",
  "num_cpus",

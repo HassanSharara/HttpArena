@@ -1,3 +1,38 @@
+//
+//
+// ----------------------------------------------------------------------
+// Example handler (water_http). Adjust `Holder`, the module path and the
+// query accessor to your project.
+// ----------------------------------------------------------------------
+//
+// WaterController! {
+//     holder -> MainHolder,
+//     name -> DbController,
+//     functions -> {
+//         GET "async-db" async_db(context) {
+//             let (min, max, limit) = price_range(
+//                 context.get_from_path_query("min").and_then(|v| v.parse().ok()),
+//                 context.get_from_path_query("max").and_then(|v| v.parse().ok()),
+//                 context.get_from_path_query("limit").and_then(|v| v.parse().ok()),
+//             );
+//
+//             let Some(rows) = items(min, max, limit).await else {
+//                 _ = context
+//                     .send_status_code_as_final_response(
+//                         water_http::http::status_code::HttpStatusCode::INTERNAL_SERVER_ERROR,
+//                     )
+//                     .await;
+//                 return;
+//             };
+//             // rows first, then the guard that borrows from them
+//             let mut models = crate::buffers::DbItemsModels::with_capacity(rows.len());
+//             models.extend(rows.iter().map(item));
+//             let body = DbList { count: models.len(), items: models };
+//             _ = context.send_json(&body).await;
+//         }
+//     }
+// }
+
 //! Thread-local PostgreSQL access for water_http. Self-contained: the
 //! connection pool lives in this file too.
 //!
