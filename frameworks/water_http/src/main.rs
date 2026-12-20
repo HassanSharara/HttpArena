@@ -3,6 +3,7 @@ mod fortunes;
 pub mod buffers;
 
 use std::io::Read;
+use std::pin::Pin;
 use bytes::Buf;
 use water_http::{functions_builder, InitControllersRoot, RunServer, WaterController};
 use water_http::http::HttpSenderTrait;
@@ -11,8 +12,11 @@ use water_http::server::ServerConfigurations;
 InitControllersRoot! {
     name:ROOT,
     holder_type:MainType,
+    shared_type:ThreadSharedStruct,
 }
 
+#[derive(Clone)]
+pub struct ThreadSharedStruct;
 
 
 pub type MainType = u8;
@@ -43,10 +47,17 @@ pub fn run_server(){
     RunServer!(
         conf,
         ROOT,
-        EntryController
+        EntryController,
+        get_shared
     );
 }
 
+ fn get_shared()->Pin<Box<dyn Future<Output=ThreadSharedStruct>>>{
+    Box::pin(async{
+        _=db::init_thread().await;
+        ThreadSharedStruct
+    })
+}
 
 fn main(){}
 
@@ -72,6 +83,7 @@ fn main(){}
 
 WaterController! {
     holder -> super::MainType,
+    shared -> super::ThreadSharedStruct,
     name -> EntryController,
     functions -> {
 
