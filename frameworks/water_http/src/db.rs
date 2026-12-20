@@ -1,21 +1,24 @@
 //! Thread-local PostgreSQL access for water_http. Self-contained: the
 //! connection pool lives in this file too.
 //!
-//! Every thread that serves requests owns its own connections:
+//! This module never spawns a thread. Every thread that serves requests owns
+//! its own connections:
 //!
-//! 1. each thread calls [`init_thread`] once (or is started with [`run_threads`],
-//!    which does it for you),
-//! 2. the HTTP handlers then just call [`items`] / [`fortunes`], which use the
+//! 1. before your threads start, call [`set_workers`] once with their count,
+//! 2. each of your threads calls [`init_thread`] once, from inside its own
+//!    `LocalSet`, before it starts serving. It spawns a tokio task that opens
+//!    this thread's connections in the background and returns at once (use
+//!    [`init_thread_wait`] to wait for them instead). A thread that skips it
+//!    connects on its first query,
+//! 3. the HTTP handlers then just call [`items`] / [`fortunes`], which use the
 //!    connections of the thread they run on. A connection never leaves its thread.
 //!
-//! Needs: `tokio` (features `rt`, `time`, `sync`, `net`), `tokio-postgres`
+//! Needs: `tokio` (features `rt`, `time`, `sync`), `tokio-postgres`
 //! (feature `with-serde_json-1`), `serde` (feature `derive`) and `serde_json`.
 
 use std::cell::Cell;
-use std::future::Future;
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
-use std::thread::JoinHandle;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -148,8 +151,8 @@ impl DbConnectionPool {
 // ----------------------------------------------------------------------
 
 /// Records how many threads split `DATABASE_MAX_CONN` between their pools.
-/// [`run_threads`] calls this for you. Call it yourself before the threads
-/// start if you manage them on your own.
+/// Call it once, before your threads start. Without it every thread assumes it
+/// is the only one and opens all of `DATABASE_MAX_CONN` connections.
 pub fn set_workers(workers: usize) {
     let _ = WORKERS.set(workers.max(1));
 }
@@ -190,52 +193,28 @@ pub async fn worker_pool() -> Option<Rc<DbConnectionPool>> {
     cell.get_or_try_init(open).await.ok().cloned()
 }
 
-/// Opens the calling thread's connections now, instead of on the first query.
+/// Starts opening the calling thread's connections in a background tokio task
+/// and returns at once, instead of waiting for them or waiting for the first
+/// query.
 ///
-/// Call it once on every thread that will serve requests, inside that thread's
-/// runtime, before it starts accepting them. It is safe to call more than once.
-/// Returns `true` when this thread has a usable pool.
-pub async fn init_thread() -> bool {
-    worker_pool().await.is_some()
+/// Call it once on every thread that will serve requests, from inside that
+/// thread's `LocalSet` (the pool holds `Rc`s, so the task has to stay on this
+/// thread, and `spawn_local` panics outside a `LocalSet`). It is safe to call
+/// more than once.
+///
+/// A query that arrives while the task is still connecting just waits for that
+/// same attempt (they share one `OnceCell`), so connections are never opened
+/// twice. The returned handle yields `true` when this thread ended up with a
+/// usable pool. Drop it if you don't care, or `.await` it to wait.
+pub fn init_thread() -> tokio::task::JoinHandle<bool> {
+    tokio::task::spawn_local(async { worker_pool().await.is_some() })
 }
 
-/// Starts `workers` OS threads. Each one builds its own current-thread runtime
-/// with a `LocalSet`, opens its connections with [`init_thread`], then runs
-/// `task(thread_index)` to completion (that is where you start serving).
-///
-/// Returns the join handles so `main` can wait on them.
-///
-/// ```ignore
-/// let handles = run_threads(8, |index| async move {
-///     // start the HTTP worker of this thread here
-/// });
-/// for h in handles { let _ = h.join(); }
-/// ```
-pub fn run_threads<F, Fut>(workers: usize, task: F) -> Vec<JoinHandle<()>>
-where
-    F: Fn(usize) -> Fut + Send + Sync + 'static,
-    Fut: Future<Output = ()> + 'static,
-{
-    let workers = workers.max(1);
-    set_workers(workers);
-    let task = Arc::new(task);
-
-    (0..workers)
-        .map(|index| {
-            let task = Arc::clone(&task);
-            std::thread::spawn(move || {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .expect("failed to build the thread runtime");
-                let local = tokio::task::LocalSet::new();
-                local.block_on(&runtime, async move {
-                    init_thread().await;
-                    task(index).await;
-                });
-            })
-        })
-        .collect()
+/// Same as [`init_thread`] but as a plain future: opens the calling thread's
+/// connections and waits until they are ready. Returns `true` when this thread
+/// has a usable pool. Needs no `LocalSet`.
+pub async fn init_thread_wait() -> bool {
+    worker_pool().await.is_some()
 }
 
 // ----------------------------------------------------------------------
