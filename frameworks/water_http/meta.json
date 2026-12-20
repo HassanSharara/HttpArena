@@ -22,7 +22,6 @@
     "latency-10k",
     "limited-conn",
     "uneven-con",
-    "8gbit",
     "async-db",
     "fortunes"
   ],

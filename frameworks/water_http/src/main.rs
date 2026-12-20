@@ -223,7 +223,7 @@ WaterController! {
             let mut buffer = crate::buffers::DbItemsModels::with_capacity(rows.len());
             // let items :Vec<crate::db::DbItem<'_>> = rows.iter().map(super::db::item)
             // .collect();
-            buffer.clear();
+            // buffer.clear();
             rows.iter().for_each(|r|{
                 buffer.push(crate::db::item(r))
             });

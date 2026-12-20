@@ -154,7 +154,7 @@ impl DbConnectionPool {
 /// Call it once, before your threads start. Without it every thread assumes it
 /// is the only one and opens all of `DATABASE_MAX_CONN` connections.
 pub fn set_workers(workers: usize) {
-    let _ = WORKERS.set(workers.max(1));
+    let _ = WORKERS.set(workers.max(2));
 }
 
 fn database_url() -> Option<&'static str> {
