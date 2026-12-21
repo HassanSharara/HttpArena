@@ -102,7 +102,7 @@ WaterController! {
     functions -> {
 
 
-         GET => baseline11 => bs11(cx){
+         GET => baseline11 => bs11(cx) {
             let a = cx.get_from_path_query("a")
             .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
             let b = cx.get_from_path_query("a")
