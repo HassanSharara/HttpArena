@@ -105,7 +105,7 @@ WaterController! {
          GET => baseline11 => bs11(cx) {
             let a = cx.get_from_path_query("a")
             .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
-            let b = cx.get_from_path_query("a")
+            let b = cx.get_from_path_query("b")
             .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
 
             let res = a + b;
@@ -118,11 +118,38 @@ WaterController! {
             )).await;
         }
 
+        GET => baseline2 => bss2(context) {
+            bs11(context).await
+        }
+
+        POST => baseline2=> bs2_post(context) {
+            let a = context.get_from_path_query("a")
+            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+            let b = context.get_from_path_query("b")
+            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+
+            let res = a + b;
+            let body = unsafe{
+                std::str::from_utf8_unchecked(
+                    context.get_body_full_bytes().await
+            .unwrap_or(None).map(|s|s.as_slice())
+            .unwrap_or(&[])
+                )
+            }.parse::<i64>().unwrap_or(0);
+             let mut sender = context.sender();
+            sender.set_header_ef("Content-Type","text/plain");
+            // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
+            // sender.set_header_ef("Date",date);
+           _=sender.send_data_as_final_response(http::ResponseData::String(
+               ( res + body ).to_string()
+            )).await;
+        }
+
 
         POST => baseline11 => bs11_post(context) async {
              let a = context.get_from_path_query("a")
             .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
-            let b = context.get_from_path_query("a")
+            let b = context.get_from_path_query("b")
             .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
 
             let  fr = a + b;
@@ -131,20 +158,12 @@ WaterController! {
             let res = getter.get_body_by_mechanism(ParsingBodyMechanism::JustBytes)
             .await;
 
-              let b =   unsafe{
+                let b = unsafe{
                 std::str::from_utf8_unchecked(
-                match res {
-                ParsingBodyResults::FullBody(bytes) => {
-                    match bytes {
-                    IBody::Bytes(b) => {
-                            b
-                        }
-                    _ =>{&[]}
-                    }
-                }
-                _ => {&[]}
-            }
-            )
+                    context.get_body_full_bytes().await
+            .unwrap_or(None).map(|s|s.as_slice())
+            .unwrap_or(&[])
+                )
             }.parse::<i64>().unwrap_or(0);
 
 
