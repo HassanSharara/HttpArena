@@ -111,7 +111,6 @@ WaterController! {
             let res = a + b;
             let mut sender = cx.sender();
             sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
-            sender.set_header_ef("Server","water");
             // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
             // sender.set_header_ef("Date",date);
            _=sender.send_data_as_final_response(http::ResponseData::String(
@@ -151,7 +150,6 @@ WaterController! {
 
             let mut sender = context.sender();
             sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
-            sender.set_header_ef("Server","water");
             // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
             // sender.set_header_ef("Date",date);
            _=sender.send_data_as_final_response(http::ResponseData::String(
