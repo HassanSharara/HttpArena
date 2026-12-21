@@ -42,8 +42,12 @@ pub fn run_server(){
     // let buffer = buffers::FortunesModels::new();
 
     println!("start listening on port 8080 while workers count {cpu_nums}");
-    let mut conf = ServerConfigurations::bind("0.0.0.0",8080);
-
+    let mut conf = ServerConfigurations::bind_multi_ports(vec![
+        8080,
+        8443
+    ]);
+    conf.tls_ports  = vec![8443];
+    conf.worker_threads_count = cpu_nums;
 
     let cert_path = env::var("TLS_CERT").unwrap_or("/certs/server.crt".to_string());
     let key_path = env::var("TLS_KEY").unwrap_or("/certs/server.key".to_string());
