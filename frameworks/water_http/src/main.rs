@@ -286,16 +286,12 @@ WaterController! {
             if sec > 0 {
                 tokio::time::sleep(std::time::Duration::from_millis(sec)).await;
             }
-            let bytes = unsafe {
-                std::slice::from_raw_parts(
-                    id.as_ptr(),
-                    id.len()
-                )
-            };
+
             let mut sender = context.sender();
-            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
-            _= sender.extend_write_buffer(b"\r\n");
-            _= sender.extend_write_buffer(bytes);
+            sender.set_header_ef("Content-Type","text/plain");
+            _= sender.send_data_as_final_response(
+                http::ResponseData::String(sec.to_string())
+            ).await;
         }
 
     }
