@@ -110,7 +110,7 @@ WaterController! {
 
             let res = a + b;
             let mut sender = cx.sender();
-            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Content-Type","text/plain");
             // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
             // sender.set_header_ef("Date",date);
            _=sender.send_data_as_final_response(http::ResponseData::String(
@@ -149,7 +149,7 @@ WaterController! {
 
 
             let mut sender = context.sender();
-            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Content-Type","text/plain");
             // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
             // sender.set_header_ef("Date",date);
            _=sender.send_data_as_final_response(http::ResponseData::String(
@@ -160,7 +160,7 @@ WaterController! {
 
        pipeline(context)async {
           let mut sender = context.sender();
-         sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Content-Type","text/plain");
          _=sender.send_str("Ok").await;
        }
 
@@ -193,13 +193,13 @@ WaterController! {
 
         spec(context){
             let mut sender =context.sender();
-            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Content-Type","text/plain");
             _= sender.send_str("ok").await;
         }
 
         HEAD => spec => spec_head(context){
             let mut sender = context.sender();
-               sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Content-Type","text/plain");
             _= sender.send_str("ok").await;
         }
 
@@ -286,11 +286,16 @@ WaterController! {
             if sec > 0 {
                 tokio::time::sleep(std::time::Duration::from_millis(sec)).await;
             }
-
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    id.as_ptr(),
+                    id.len()
+                )
+            };
             let mut sender = context.sender();
             sender.set_header_ef("Content-Type","text/plain");
             _= sender.send_data_as_final_response(
-                http::ResponseData::String(sec.to_string())
+                http::ResponseData::Slice(bytes)
             ).await;
         }
 
@@ -308,7 +313,7 @@ functions_builder!{
         out.push('\n');
         });
         let mut sender = context.sender();
-        sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
+            sender.set_header_ef("Content-Type","text/plain");
 
         _=sender.send_data_as_final_response(water_http::http::ResponseData::Slice(out.as_bytes())).await;
     }
