@@ -2,15 +2,16 @@ pub mod db;
 mod fortunes;
 pub mod buffers;
 
-use std::env;
-use std::io::Read;
+use std::io::Write;
 use std::pin::Pin;
 use std::rc::Rc;
-use bytes::Buf;
+use std::sync::OnceLock;
 use water_http::{functions_builder, InitControllersRoot, RunServer, WaterController};
 use water_http::http::HttpSenderTrait;
 use water_http::server::ServerConfigurations;
 use mimalloc::MiMalloc;
+use serde::Serialize;
+use sonic_rs::{Deserialize,json};
 
 #[global_allocator]
 static GLOBAL: MiMalloc = MiMalloc;
@@ -51,15 +52,6 @@ pub fn run_server(){
     //     None
     // );
 
-    #[cfg(feature = "json_plaintext")]
-    {
-        conf.worker_threads_count = cpu_nums * 2 ;
-    }
-    #[cfg(not(feature = "json_plaintext"))]
-    {
-        conf.worker_threads_count = cpu_nums * 1 ;
-    }
-    //
     const BFS:usize = 1024 * 4;
     conf.max_cached_buffers_count = 100;
     conf.default_write_buffer_size = BFS;
@@ -81,8 +73,60 @@ fn get_shared()->Pin<Box<dyn Future<Output=SharedType>>>{
         })
     })
 }
+#[derive(Deserialize)]
+pub struct Rating {
+    score: i64,
+    count: i64,
+}
+#[derive(Deserialize)]
+pub struct DatasetItem {
+    id: i64,
+    name: String,
+    category: String,
+    price: i64,
+    quantity: i64,
+    active: bool,
+    tags: Vec<String>,
+    rating: Rating,
+}
+#[derive(Serialize)]
+pub struct RatingOut {
+    score: i64,
+    count: i64,
+}
+#[derive(Serialize)]
+pub struct ProcessedItem<'a> {
+    id: i64,
+    name: &'a str,
+    category: &'a str,
+    price: i64,
+    quantity: i64,
+    active: bool,
+    tags: &'a [String],
+    rating: RatingOut,
+    total: i64,
+}
+
+fn load_dataset() -> Vec<DatasetItem> {
+    let path = std::env::var("DATASET_PATH").unwrap_or_else(|_| "/data/dataset.json".to_string());
+    match std::fs::read_to_string(&path) {
+        Ok(data) => serde_json::from_str(&data).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+ static DATASET: OnceLock<Vec<DatasetItem>> = OnceLock::new();
+
+ fn init_data(items: Vec<DatasetItem>) {
+    DATASET.set(items).ok().expect("dataset already initialized");
+}
+
+pub fn get_data() -> &'static [DatasetItem] {
+    DATASET.get().expect("dataset not initialized").as_slice()
+}
 
 fn main(){
+    init_data(load_dataset());
     run_server();
 }
 
@@ -163,12 +207,7 @@ WaterController! {
             let b = context.get_from_path_query("b")
             .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
 
-            let  fr = a + b;
-
-            let mut getter = context.getter();
-            let res = getter.get_body_by_mechanism(ParsingBodyMechanism::JustBytes)
-            .await;
-
+                let  fr = a + b;
                 let b = unsafe{
                 std::str::from_utf8_unchecked(
                     context.get_body_full_bytes().await
@@ -309,6 +348,60 @@ WaterController! {
         }
 
 
+        GET => json/{count} => hj(context) {
+            // super::handle_json(context).await;
+            use super::*;
+             let data =  get_data();
+        let count = count.parse::<usize>().unwrap_or(0).min(data.len());
+        let m = context.get_from_path_query("m").map(|i| i.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+
+
+        let ds:Vec<ProcessedItem> = (&data[..count])
+        .iter().map(|r|
+            ProcessedItem {
+                id:r.id,
+
+                name: &r.name,
+                category: &r.category,
+                price: r.price,
+                quantity: r.quantity,
+                active: r.active,
+                tags: &r.tags,
+                rating: RatingOut { score: r.rating.score,
+                    count: r.rating.count},
+                total: r.price * r.quantity * m
+            }
+        ).collect();
+
+        let res = json!({
+            "items":ds,
+            "count":ds.len()
+        });
+
+        let tv = sonic_rs::to_vec(&res);
+        if let Ok(mut tv) = tv {
+            let ac_enc = context.get_from_headers("Accept-Encoding")
+            .map(|r|r.contains("gzip")).unwrap_or(false);
+                        let mut sender = context.sender();
+
+         if ac_enc {
+            let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::new(1));
+             if enc.write_all(&tv).is_ok() && let Ok(comp) = enc.finish() {
+                        tv = comp;
+                        sender.set_header_ef("Content-Encoding", "gzip");
+                        sender.set_header_ef("Vary", "Accept-Encoding");
+               }
+         }
+             sender.set_header_ef("Content-Type","application/json");
+                        _= sender.send_data_as_final_response(
+                            http::ResponseData::Slice(tv.as_slice())
+                        ).await;
+                    return;
+        }
+
+        _= context.send_status_code_as_final_response(
+            http::status_code::HttpStatusCode::BAD_REQUEST).await;
+        }
 
 
         GET => delay/{id} => d(context){
@@ -333,6 +426,9 @@ WaterController! {
 }
 
 functions_builder!{
+
+
+
 
     async fn echo_headers(context){
         let mut out = String::new();
@@ -364,7 +460,7 @@ functions_builder!{
             };
             let body = context.body_bytes_holder.take().unwrap();
             let mut sender = context.sender();
-            sender.set_header_ef("Content-Type","application/octet-stream");
+            sender.set_header_ef("Content-Type","application/json");
             _=sender.send_data_as_final_response(
                http::ResponseData::Slice(&body)
             ).await;
