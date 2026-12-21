@@ -44,9 +44,9 @@ pub fn run_server(){
     println!("start listening on port 8080 while workers count {cpu_nums}");
     let mut conf = ServerConfigurations::bind_multi_ports(vec![
         8080,
-        8443,
+        8081,
     ]);
-    conf.tls_ports  = vec![8443];
+    conf.tls_ports  = vec![8081];
     conf.worker_threads_count = cpu_nums;
 
     let cert_path = env::var("TLS_CERT").unwrap_or("/certs/server.crt".to_string());
@@ -111,6 +111,12 @@ pub struct ProcessedItem<'a> {
     tags: &'a [String],
     rating: RatingOut,
     total: i64,
+}
+
+#[derive(Serialize)]
+pub struct ItemJsonResponse<'a> {
+    items: Vec<ProcessedItem<'a>>,
+    count: usize,
 }
 
 fn load_dataset() -> Vec<DatasetItem> {
@@ -359,7 +365,8 @@ WaterController! {
             use super::*;
              let data =  get_data();
         let count = count.parse::<usize>().unwrap_or(0).min(data.len());
-        let m = context.get_from_path_query("m").map(|i| i.parse::<i64>().unwrap_or(0)).unwrap_or(0);
+        let m = context.get_from_path_query("m").map(|i| i.parse::<i64>().unwrap_or(1)).unwrap_or(1)
+            .clamp(1,50);
 
 
         let ds:Vec<ProcessedItem> = (&data[..count])
@@ -379,10 +386,11 @@ WaterController! {
             }
         ).collect();
 
-        let res = json!({
-            "items":ds,
-            "count":ds.len()
-        });
+        let res = ItemJsonResponse{
+                count:ds.len(),
+                items:ds,
+            };
+
 
         let tv = sonic_rs::to_vec(&res);
         if let Ok(mut tv) = tv {
