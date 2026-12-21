@@ -286,7 +286,7 @@ WaterController! {
         GET => delay/{id} => d(context){
             let sec = id.parse::<u64>().unwrap_or(0);
             if sec > 0 {
-                tokio::time::sleep(std::time::Duration::from_secs(sec)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(sec)).await;
             }
             let bytes = unsafe {
                 std::slice::from_raw_parts(
@@ -295,7 +295,7 @@ WaterController! {
                 )
             };
             let mut sender = context.sender();
-            sender.set_header_ef("Content-Type","text/plain");
+            sender.set_header_ef("Content-Type","text/plain; charset=utf-8");
             _= sender.extend_write_buffer(b"\r\n");
             _= sender.extend_write_buffer(bytes);
         }
@@ -310,7 +310,7 @@ functions_builder!{
         context.headers_for_each(|k,v|{
         out.push_str(k);
         out.push_str(": ");
-        out.push_str(&String::from_utf8_lossy(v));
+        out.push_str(unsafe{std::str::from_utf8_unchecked(v)});
         out.push('\n');
         });
         let mut sender = context.sender();
