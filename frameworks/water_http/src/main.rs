@@ -44,7 +44,7 @@ pub fn run_server(){
     println!("start listening on port 8080 while workers count {cpu_nums}");
     let mut conf = ServerConfigurations::bind_multi_ports(vec![
         8080,
-        8443
+        8443,
     ]);
     conf.tls_ports  = vec![8443];
     conf.worker_threads_count = cpu_nums;
@@ -60,7 +60,8 @@ pub fn run_server(){
     const BFS:usize = 1024 * 4;
     conf.max_cached_buffers_count = 100;
     conf.default_write_buffer_size = BFS;
-    conf.default_write_buffer_size = BFS;
+    conf.default_read_buffer_size = BFS;
+    conf.default_body_buffer_size = BFS;
     conf.max_buffer_size_for_cache = BFS ;
     // db::set_workers(conf.worker_threads_count);
     RunServer!(

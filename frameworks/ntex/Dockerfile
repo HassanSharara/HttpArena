@@ -12,4 +12,4 @@ RUN cargo build --release --locked
 FROM debian:bookworm-slim
 COPY --from=build /app/target/release/httparena-ntex /server
 EXPOSE 8080 8081
-CMD ["/server"]
+    CMD ["/server"]
