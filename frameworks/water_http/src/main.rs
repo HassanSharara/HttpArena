@@ -2,6 +2,7 @@ pub mod db;
 mod fortunes;
 pub mod buffers;
 
+use std::env;
 use std::io::Read;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -40,6 +41,16 @@ pub fn run_server(){
 
     println!("start listening on port 8080 while workers count {cpu_nums}");
     let mut conf = ServerConfigurations::bind("0.0.0.0",8080);
+
+    //
+    // let cert_path = env::var("TLS_CERT").unwrap_or("/certs/server.crt".to_string());
+    // let key_path = env::var("TLS_KEY").unwrap_or("/certs/server.key".to_string());
+    // conf.set_tls_certificate(
+    //     &cert_path,
+    //     &key_path,
+    //     None
+    // );
+
     #[cfg(feature = "json_plaintext")]
     {
         conf.worker_threads_count = cpu_nums * 2 ;
