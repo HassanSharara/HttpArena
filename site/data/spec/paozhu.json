@@ -4,56 +4,25 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 153,
-      "total": 159,
-      "warnings": 12,
+      "version": "d91311d",
+      "passed": 168,
+      "total": 170,
+      "warnings": 13,
       "failed": [
         {
-          "id": "COMP-ASTERISK-WITH-GET",
-          "test": "Asterisk-form (*) request-target with GET must be rejected",
-          "expected": "400, close, or timeout = warn",
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
           "got": "404, connection left open",
-          "rfc": "RFC 9112 \u00a73.2.4",
-          "level": "Must"
-        },
-        {
-          "id": "COMP-REQUEST-LINE-TAB",
-          "test": "Tab as request-line delimiter \u2014 SHOULD reject but MAY parse on whitespace",
-          "expected": "400 or 2xx; close/timeout = warn",
-          "got": "501, connection closed",
-          "rfc": "RFC 9112 \u00a73",
-          "level": "Should"
-        },
-        {
-          "id": "SMUG-CHUNK-BARE-SEMICOLON",
-          "test": "Chunk size with bare semicolon and no extension name must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-EXT-INVALID-TOKEN",
-          "test": "Chunk extension with invalid token character must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
+          "rfc": "RFC 9112 \u00a73.2.2",
           "level": "Must"
         },
         {
           "id": "MAL-NON-ASCII-URL",
           "test": "Non-ASCII bytes (UTF-8 \u00e9) in URL must be rejected",
-          "expected": "400 or close",
+          "expected": "400 or close; 301 = pass; 2xx = warn",
           "got": "404, connection left open",
-          "level": "Must"
-        },
-        {
-          "id": "MAL-URL-OVERLONG-UTF8",
-          "test": "Overlong UTF-8 encoding of / (0xC0 0xAF) in URL must be rejected",
-          "expected": "400 or close",
-          "got": "404, connection left open",
-          "level": "Must"
+          "level": "Should"
         }
       ]
     },

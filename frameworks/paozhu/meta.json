@@ -20,6 +20,7 @@
     "limited-conn",
     "json-comp",
     "json-tls",
+    "json",
     "8gbit",
     "connections-1m",
     "baseline-h2",

@@ -202,30 +202,15 @@ wait_listeners() {
     return 1
 }
 
-# ── Lazy-cache warmup ────────────────────────────────────────────────────
-# arena.cpp 懒加载静态文件：首次 miss 时把源文件/.gz/.br 变体读入线程私有
-# hash 表缓存。预热让处理监听端口的服务线程提前加载常用变体；未预热线程
-# 首次请求仍会懒加载，后续请求命中内存。
-# Accept-Encoding 与 h2load 一致（br;q=1, gzip;q=0.8），让预热 curl 本身
-# 也走 br 命中路径。
-warm_static() {
-    local base="$1" f n
-    for f in /data/static/*; do
-        case "$f" in *.br|*.gz) continue ;; esac
-        [ -f "$f" ] || continue
-        n="${f##*/}"
-        curl -sf --max-time 5 \
-             -H 'Accept-Encoding: br;q=1, gzip;q=0.8' \
-             "$base/static/$n" -o /dev/null 2>/dev/null || true
-    done
-}
 wait_listeners
 
+# Pre-populate L2 disk cache (temp/statichtml) for /data/static via the
+# try_compressed endpoint. Skips L1 memory so the baseline profile starts
+# from a cold RAM cache; only saves work for the compression path.
 if [ -d /data/static ]; then
-    # The readiness probe above does not touch the static cache; warm_static
-    # below is what loads the file variants.
-    warm_static http://localhost:8080
-    warm_static http://localhost:8082
+    curl -sf --max-time 60 -X POST http://localhost:8080/try_compressed \
+         -o /dev/null 2>/dev/null || true
+    printf '[warmup] /try_compressed done\n'
 fi
 
 wait "$SERVER_PID" || true

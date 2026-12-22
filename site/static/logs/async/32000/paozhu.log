@@ -11,3 +11,4 @@ Checking paozhu listeners: 8080, 8081, 8082, 8443
 [ready] port 8082
 [ready] port 8443
 paozhu ready: all 4 listeners are up
+[warmup] /try_compressed done
