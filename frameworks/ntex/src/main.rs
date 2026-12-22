@@ -18,6 +18,12 @@ mod spec;
 
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
+/// Integer response body. At most 20 bytes, which `Bytes` stores inline, so
+/// there is no allocation and no `fmt` machinery.
+fn int_body(n: impl itoa::Integer) -> Bytes {
+    Bytes::copy_from_slice(itoa::Buffer::new().format(n).as_bytes())
+}
+
 #[derive(Deserialize)]
 struct Rating {
     score: i64,
@@ -79,7 +85,7 @@ async fn delay(path: web::types::Path<u64>) -> HttpResponse {
     }
     HttpResponse::Ok()
         .content_type("text/plain")
-        .body(ms.to_string())
+        .body(int_body(ms))
 }
 
 #[derive(Deserialize)]
@@ -97,7 +103,7 @@ impl BaselineQuery {
 async fn baseline11_get(query: web::types::Query<BaselineQuery>) -> HttpResponse {
     HttpResponse::Ok()
         .content_type("text/plain")
-        .body(query.sum().to_string())
+        .body(int_body(query.sum()))
 }
 
 async fn baseline11_post(query: web::types::Query<BaselineQuery>, body: Bytes) -> HttpResponse {
@@ -112,7 +118,7 @@ async fn baseline11_post(query: web::types::Query<BaselineQuery>, body: Bytes) -
     }
     HttpResponse::Ok()
         .content_type("text/plain")
-        .body(total.to_string())
+        .body(int_body(total))
 }
 
 fn build_json(dataset: &[DatasetItem], count: usize, m: i64) -> OutList<'_> {

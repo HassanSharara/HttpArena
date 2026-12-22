@@ -7,12 +7,13 @@ rust-version = "1.97"
 [dependencies]
 atoi = "3.1.1"
 deadpool = { version = "0.13", default-features = false, features = ["unmanaged"] }
+itoa = "1"
 mimalloc = { version = "0.1", default-features = false, features = ["v2"] }
 ntex = { version = "4.13", default-features = false, features = ["compress", "rustls", "serde"] }
-ntex-bytes = "1.16"
+ntex-bytes = "1.18"
 ntex-files = "4.8"
 ntex-io = { version = "4.10", features = ["tokio"] }
-ntex-tls = { version = "4.12", features = ["rustls-ring"] }
+ntex-tls = { version = "4.13", features = ["rustls-ring"] }
 sailfish = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
