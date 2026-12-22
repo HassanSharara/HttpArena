@@ -460,6 +460,7 @@ functions_builder!{
 
 
     async fn handle_json_round(context) {
+        let content_length = context.content_length().map(|e|e.clone()).unwrap_or(0);
         let ct= context.get_from_headers("Content-Type").unwrap_or(Cow::Borrowed(""));
         if !ct.eq_ignore_ascii_case("application/json"){
             _= context.send_status_code_as_final_response(HttpStatusCode::UNSUPPORTED_MEDIA_TYPE).await;
@@ -475,6 +476,7 @@ functions_builder!{
 
         if body.len() > (1024 * 1024) { context.send_status_code_as_final_response(HttpStatusCode::PAYLOAD_TOO_LARGE).await;return}
 
+        println!("Body length is {} while content length {}",body.len(),content_length);
         let Ok (mut json_value) = serde_json::from_slice::<Value>(&body)
         else {
             _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
