@@ -1,26 +1,26 @@
 {
     "src": "src",
-    "use": "0.11.6",
+    "use": "0.12.0",
     "dependencies": {
         "grpc": {
             "src": "github.com/0xlorenz/valk-grpc",
             "version": "0.1.x",
-            "current": "0.1.6"
+            "current": "0.1.7"
         },
         "postgres": {
             "src": "github.com/0xlorenz/valk-postgres",
-            "version": "0.10.x",
-            "current": "0.10.2"
+            "version": "0.11.x",
+            "current": "0.11.1"
         },
         "protobuf": {
             "src": "github.com/0xlorenz/valk-protobuf",
             "version": "0.2.x",
-            "current": "0.2.1"
+            "current": "0.2.3"
         },
         "sql": {
             "src": "github.com/0xlorenz/valk-sql",
             "version": "0.5.x",
-            "current": "0.5.0"
+            "current": "0.5.2"
         }
     }
 }

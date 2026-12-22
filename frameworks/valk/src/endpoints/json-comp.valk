@@ -23,9 +23,9 @@ global dataset: Array[Item] (load_dataset())
 global all_totals: Array[Total] (init_totals())
 
 fn load_dataset() Array[Item] {
-    let path = core.getenv("DATASET_PATH") !? "/data/dataset.json"
-    let text = fs.read(path) !? "[]"
-    return json.decode_to[Array[Item]](text) !? Array[Item].new()
+    let path = core.getenv("DATASET_PATH") ! "/data/dataset.json"
+    let text = fs.read(path) ! "[]"
+    return json.decode_to[Array[Item]](text) ! Array[Item].new()
 }
 
 fn init_totals() Array[Total] {
@@ -55,7 +55,7 @@ fn init_totals() Array[Total] {
         ctx.res.send("bad request", 400, "text/plain; charset=utf-8")
         return
     }
-    let m = (ctx.req.query_param_view("m") !? "").to_int() !? 1
+    let m = (ctx.req.query_param_view("m") ! "").to_int() ! 1
     let n = count
     if n < 0 : n = 0
     if n > all_totals.length.to(int) : n = all_totals.length.to(int)

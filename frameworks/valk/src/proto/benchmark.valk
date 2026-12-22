@@ -24,7 +24,7 @@ use grpc
     /// Merges protobuf wire fields from `r` into this message.
     + fn merge_proto_reader(r: protobuf.Reader) !protobuf.Error {
         while true {
-            let tag = (r.next_tag() !>) ?! break
+            let tag = (r.next_tag() !>) ?? break
             let field_num, wt = tag
             match field_num {
                 1 => {
@@ -80,7 +80,7 @@ use grpc
     /// Merges protobuf wire fields from `r` into this message.
     + fn merge_proto_reader(r: protobuf.Reader) !protobuf.Error {
         while true {
-            let tag = (r.next_tag() !>) ?! break
+            let tag = (r.next_tag() !>) ?? break
             let field_num, wt = tag
             match field_num {
                 1 => {
@@ -135,7 +135,7 @@ use grpc
     /// Merges protobuf wire fields from `r` into this message.
     + fn merge_proto_reader(r: protobuf.Reader) !protobuf.Error {
         while true {
-            let tag = (r.next_tag() !>) ?! break
+            let tag = (r.next_tag() !>) ?? break
             let field_num, wt = tag
             match field_num {
                 1 => {

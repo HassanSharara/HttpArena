@@ -1,6 +1,5 @@
 use valk.compress
 use valk.http
-use valk.json
 
 + global spec_options_headers: http.Headers (http.Headers{ "Allow" => "GET, HEAD, POST, OPTIONS" })
 global spec_close_headers: http.Headers (http.Headers{ "Connection" => "close" })
@@ -34,7 +33,7 @@ fn decompress_deflate(body: local &[u8], limit: uint) String !compress.CompressE
 }
 
 + fn parse_body(ctx: &RouteCtx) {
-    let ce = ctx.req.header_view("content-encoding") !? ""
+    let ce = ctx.req.header_view("content-encoding") ! ""
     let body: local &[u8] = ctx.req.body
     let decoded = ""
     if ce.length > 0 {
@@ -60,11 +59,11 @@ fn decompress_deflate(body: local &[u8], limit: uint) String !compress.CompressE
         }
     }
 
-    let ct = ctx.req.header_view("content-type") !? ""
-    let semi = ct.index_of_byte(';') !? ct.length
+    let ct = ctx.req.header_view("content-type") ! ""
+    let semi = ct.index_of_byte(';') ! ct.length
     let media = ct.view(0, semi)
     if media.equals_ignore_ascii_case("application/json") {
-        let _ = json.decode(body) ! {
+        let _ = json_doc.parse(body) ! {
             let status: u16 = match E : u16 {
                 .too_large(_, _) => 413
                 default => 400
@@ -74,7 +73,7 @@ fn decompress_deflate(body: local &[u8], limit: uint) String !compress.CompressE
         }
     } else if media.equals_ignore_ascii_case("application/x-www-form-urlencoded")
         || media.equals_ignore_ascii_case("multipart/form-data") {
-        let _ = ctx.req.parse_form() ! {
+        let _ = ctx.req.form() ! {
             let status: u16 = E == .too_many_fields ? 413 : 400
             ctx.res.send("bad form", status, "text/plain", spec_close_headers)
             return

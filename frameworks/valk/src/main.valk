@@ -49,11 +49,11 @@ fn handle(req: &http.RequestView, res: http.ResponseWriter) {
 }
 
 fn main() {
-    let cert_path = core.getenv("TLS_CERT") !? "/certs/server.crt"
-    let key_path = core.getenv("TLS_KEY") !? "/certs/server.key"
-    let tls_check_cert = core.getenv("TLS_CHECK_CERT") !? "/certs-tls/server.crt"
-    let tls_check_key = core.getenv("TLS_CHECK_KEY") !? "/certs-tls/server.key"
-    let static_dir = core.getenv("STATIC_DIR") !? "/data/static"
+    let cert_path = core.getenv("TLS_CERT") ! "/certs/server.crt"
+    let key_path = core.getenv("TLS_KEY") ! "/certs/server.key"
+    let tls_check_cert = core.getenv("TLS_CHECK_CERT") ! "/certs-tls/server.crt"
+    let tls_check_key = core.getenv("TLS_CHECK_KEY") ! "/certs-tls/server.key"
+    let static_dir = core.getenv("STATIC_DIR") ! "/data/static"
 
     let server = http.Server.new("0.0.0.0", 8080, handle)
     server.http2 = true

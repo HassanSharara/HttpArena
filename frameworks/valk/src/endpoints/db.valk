@@ -7,13 +7,13 @@ value STMT_FORTUNES (1)
 global db_pool_cache: ?postgres.PipelinePool (null)
 
 fn open_db_connection() postgres.Connection !postgres.Error {
-    let dsn = core.getenv("DATABASE_URL") !? ""
+    let dsn = core.getenv("DATABASE_URL") ! ""
     return postgres.connect_url(dsn, postgres.SslMode.disable) !>
 }
 
 fn db_pool() postgres.PipelinePool {
-    return db_pool_cache ?? <{
-        let max_conn = (core.getenv("DATABASE_MAX_CONN") !? "256").to_uint() !? 256
+    return db_pool_cache ?? {
+        let max_conn = (core.getenv("DATABASE_MAX_CONN") ! "256").to_uint() ! 256
         if max_conn == 0 : max_conn = 256
         let workers = core.cpu_thread_count()
         if workers < 1 : workers = 1
@@ -24,6 +24,6 @@ fn db_pool() postgres.PipelinePool {
         pool.prepare("SELECT id, name, category, price, quantity, active, tags, rating_score, rating_count FROM items WHERE price BETWEEN :min AND :max LIMIT :limit")
         pool.prepare("SELECT id, message FROM fortune")
         db_pool_cache = pool
-        return pool
+        <- pool
     }
 }
