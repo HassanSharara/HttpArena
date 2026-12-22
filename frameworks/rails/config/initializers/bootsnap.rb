@@ -1,1 +1,1 @@
-Bootsnap.enable_frozen_string_literal
+#Bootsnap.enable_frozen_string_literal
