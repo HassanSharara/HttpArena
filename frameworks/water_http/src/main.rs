@@ -13,7 +13,7 @@ use water_http::server::ServerConfigurations;
 use mimalloc::MiMalloc;
 use serde::Serialize;
 use serde_json::Value;
-use sonic_rs::{Deserialize, json, JsonValueTrait};
+use sonic_rs::{Deserialize};
 use water_http::http::status_code::HttpStatusCode;
 
 #[global_allocator]
@@ -490,7 +490,7 @@ functions_builder!{
 
         if body.len() > (1024 * 1024) { context.send_status_code_as_final_response(HttpStatusCode::PAYLOAD_TOO_LARGE).await;return}
 
-        let Ok (mut json_value) = sonic_rs::from_slice::<Value>(&body)
+        let Ok (mut json_value) = serde_json::from_slice::<Value>(&body)
         else {
             _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
             return
