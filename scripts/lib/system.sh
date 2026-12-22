@@ -71,9 +71,13 @@ system_tune() {
     system_tune_governor
     system_tune_sockets
 
-    info "setting UDP buffer sizes for QUIC"
-    sudo sysctl -w net.core.rmem_max=7500000 >/dev/null 2>&1 || true
-    sudo sysctl -w net.core.wmem_max=7500000 >/dev/null 2>&1 || true
+    # The most a server gets when it asks for a socket buffer. One that asks for
+    # less is not affected: quic-go asks for 7 MiB and ioxide for 8. msquic, under
+    # Kestrel, asks for INT32_MAX, so its receive buffer is always this cap.
+    # The validate job (validate.yml) sets the same two.
+    info "setting UDP buffer caps for QUIC"
+    sudo sysctl -w net.core.rmem_max=16777216 >/dev/null 2>&1 || true
+    sudo sysctl -w net.core.wmem_max=16777216 >/dev/null 2>&1 || true
 
     info "setting loopback MTU to 1500 (realistic Ethernet)"
     sudo ip link set lo mtu 1500 2>/dev/null || warn "could not set loopback MTU"

@@ -140,10 +140,10 @@ docker run $DFLAGS h2load-h3:local \
     -c 64 -m 64 -t 64 -D 5
 ```
 
-If h3 errors out with `connect error`, bump the host's UDP buffer sizes - the benchmark driver sets these to 7.5 MB but a plain shell doesn't inherit them:
+If h3 errors out with `connect error`, bump the host's UDP buffer sizes - the benchmark driver sets these to 16 MiB but a plain shell doesn't inherit them:
 
 ```bash
-sudo sysctl -w net.core.rmem_max=7500000 net.core.wmem_max=7500000
+sudo sysctl -w net.core.rmem_max=16777216 net.core.wmem_max=16777216
 ```
 
 ### wrk - static-tls, json-tls
