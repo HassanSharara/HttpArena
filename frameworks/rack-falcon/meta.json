@@ -11,6 +11,8 @@
     "async",
     "latency-1m",
     "latency-10k",
+    "8gbit",
+    "json-tls",
     "limited-conn"
   ],
   "maintainers": ["p8"]
