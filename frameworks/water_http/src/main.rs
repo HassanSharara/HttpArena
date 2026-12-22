@@ -2,6 +2,7 @@ pub mod db;
 mod fortunes;
 pub mod buffers;
 
+use std::borrow::Cow;
 use std::env;
 use std::io::Write;
 use std::pin::Pin;
@@ -480,6 +481,11 @@ functions_builder!{
 
 
     async fn handle_json_round(context) {
+        let ct= context.get_from_headers("Content-Type").unwrap_or(Cow::Borrowed(""));
+        if !ct.eq_ignore_ascii_case("application/json"){
+            _= context.send_status_code_as_final_response(HttpStatusCode::UNSUPPORTED_MEDIA_TYPE).await;
+            return
+        }
         let k  = context.get_from_path_query("q").map(|e|e.parse::<usize>().unwrap_or(1)).unwrap_or(1);
         let body = match context.get_body_full_bytes().await {
             Ok(Some(bytes))=>{bytes}
