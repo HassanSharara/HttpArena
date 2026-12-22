@@ -8,10 +8,11 @@ RUN apt-get update && \
 ENV LD_PRELOAD=libjemalloc.so.2
 
 ENV RUBY_YJIT_ENABLE=1
+ENV RUBY_MN_THREADS=1
 ENV RACK_ENV=production
-ENV WEB_CONCURRENCY=auto
-ENV MAX_THREADS=4
-ENV MAX_IO_THREADS=5
+# Negative values are fractions of CPU cores
+ENV WORKERS=-1
+ENV THREADS=1
 
 WORKDIR /app
 
@@ -23,4 +24,4 @@ COPY . .
 
 EXPOSE 8080 8081
 
-CMD ["bundle", "exec", "puma", "-C", "puma.rb"]
+CMD ["bundle", "exec", "falcon", "host"]
