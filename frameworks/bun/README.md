@@ -7,9 +7,9 @@ is a flag on the listener, not a second implementation.
 ## Stack
 
 - **Language:** TypeScript
-- **Runtime:** [Bun](https://github.com/oven-sh/bun) 1.4.1
+- **Runtime:** [Bun](https://github.com/oven-sh/bun) 1.5.0
 - **Framework:** none, `Bun.serve` from the standard library
-- **Build:** Single stage on `oven/bun:${BUN_VERSION}`, `BUN_VERSION` a build arg defaulting to `1.4.1`
+- **Build:** Single stage on `oven/bun:${BUN_VERSION}`, `BUN_VERSION` a build arg defaulting to `1.5.0`
 
 ## Listeners
 
