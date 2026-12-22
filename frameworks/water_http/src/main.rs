@@ -486,7 +486,7 @@ functions_builder!{
             _= context.send_status_code_as_final_response(HttpStatusCode::UNSUPPORTED_MEDIA_TYPE).await;
             return
         }
-        let k  = context.get_from_path_query("q").map(|e|e.parse::<usize>().unwrap_or(1)).unwrap_or(1);
+        let k  = context.get_from_path_query("k").map(|e|e.parse::<usize>().unwrap_or(1)).unwrap_or(1);
         let body = match context.get_body_full_bytes().await {
             Ok(Some(bytes))=>{bytes}
             _=>{
