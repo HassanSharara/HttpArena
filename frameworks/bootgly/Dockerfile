@@ -1,5 +1,5 @@
 # Multi-stage: PHP 8.6 runtime (native Io\Poll event loop) + Bootgly kit (framework, Console & Web platforms, zz-bootgly.ini)
-ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.5.2
+ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.5.5
 FROM ${BOOTGLY_KIT} AS kit
 
 FROM php:8.6-cli-bookworm
