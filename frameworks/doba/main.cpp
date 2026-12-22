@@ -35,6 +35,7 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -53,10 +54,9 @@
 #endif
 
 #if DOBA_HTTPARENA_FULL
-#include <rapidjson/document.h>
-#include <rapidjson/stringbuffer.h>
-#include <rapidjson/writer.h>
-#include <zlib.h>
+#include <libdeflate.h>
+
+#include <glaze/glaze.hpp>
 
 #include "https_server.h"
 #include "protocol/http/v11/static_file_server.h"
@@ -76,11 +76,100 @@ namespace common = martianlabs::doba::common;
 using martianlabs::doba::protocol::http::helpers;
 
 #if DOBA_HTTPARENA_FULL
+#ifndef DOBA_HTTPARENA_GZIP_LEVEL
+#define DOBA_HTTPARENA_GZIP_LEVEL 1
+#endif
+static_assert(DOBA_HTTPARENA_GZIP_LEVEL >= 1 &&
+              DOBA_HTTPARENA_GZIP_LEVEL <= 12);
+
+// Store extension fields as parsed values, never as cached JSON fragments.
+using json_fields = std::map<std::string, glz::generic_u64, std::less<>>;
+
+// +===========================================================================+
+// | [>] dataset_rating                                             ( struct ) |
+// +---------------------------------------------------------------------------+
+struct dataset_rating {
+  std::int64_t score{}, count{};
+  json_fields extra;
+  // +=========================================================================+
+  // | [>] glaze                                                    ( struct ) |
+  // +-------------------------------------------------------------------------+
+  struct glaze {
+    using T = dataset_rating;
+    static constexpr auto value =
+        glz::object("score", &T::score, "count", &T::count);
+    static constexpr auto unknown_read = &T::extra;
+    static constexpr auto unknown_write = &T::extra;
+  };
+};
+
+// +===========================================================================+
+// | [>] dataset_item                                               ( struct ) |
+// +---------------------------------------------------------------------------+
+struct dataset_item {
+  std::int64_t id{};
+  std::string name, category;
+  std::int64_t price{}, quantity{};
+  bool active{};
+  std::vector<std::string> tags;
+  dataset_rating rating;
+  json_fields extra;
+  // +=========================================================================+
+  // | [>] glaze                                                    ( struct ) |
+  // +-------------------------------------------------------------------------+
+  struct glaze {
+    using T = dataset_item;
+    static constexpr auto value =
+        glz::object("id", &T::id, "name", &T::name, "category", &T::category,
+                    "price", &T::price, "quantity", &T::quantity, "active",
+                    &T::active, "tags", &T::tags, "rating", &T::rating);
+    static constexpr auto unknown_read = &T::extra;
+    static constexpr auto unknown_write = &T::extra;
+  };
+};
+
+// +===========================================================================+
+// | [>] processed_item                                             ( struct ) |
+// +---------------------------------------------------------------------------+
+struct processed_item {
+  std::int64_t id{};
+  std::string_view name, category;
+  std::int64_t price{}, quantity{};
+  bool active{};
+  std::span<const std::string> tags;
+  const dataset_rating* rating{};
+  std::int64_t total{};
+  const json_fields* extra{};
+  // +=========================================================================+
+  // | [>] extensions                                               ( public ) |
+  // +-------------------------------------------------------------------------+
+  const json_fields& extensions() const { return *extra; }
+  // +=========================================================================+
+  // | [>] glaze                                                    ( struct ) |
+  // +-------------------------------------------------------------------------+
+  struct glaze {
+    using T = processed_item;
+    static constexpr auto value = glz::object(
+        "id", &T::id, "name", &T::name, "category", &T::category, "price",
+        &T::price, "quantity", &T::quantity, "active", &T::active, "tags",
+        &T::tags, "rating", &T::rating, "total", &T::total);
+    static constexpr auto unknown_write = &T::extensions;
+  };
+};
+
+// +===========================================================================+
+// | [>] json_payload                                               ( struct ) |
+// +---------------------------------------------------------------------------+
+struct json_payload {
+  std::span<const processed_item> items;
+  std::uint64_t count{};
+};
+
 // /////////////////////////////////////////////////////////////////////////////
 // +---------------------------------------------------------------------------+
 // | [>] gzip_context                                               ( struct ) |
 // +---------------------------------------------------------------------------+
-// | Reuse zlib buffers per worker. Start fresh gzip for each response;        |
+// | Reuse libdeflate and buffers per worker. Compress each response afresh;   |
 // | never cache JSON or compressed output.                                    |
 // +---------------------------------------------------------------------------+
 // /////////////////////////////////////////////////////////////////////////////
@@ -88,8 +177,9 @@ struct gzip_context {
   // +=========================================================================+
   // | [>] ATTRIBUTEs                                               ( public ) |
   // +-------------------------------------------------------------------------+
-  z_stream stream{};
-  bool initialized{false};
+  libdeflate_compressor* compressor{
+      libdeflate_alloc_compressor(DOBA_HTTPARENA_GZIP_LEVEL)};
+  std::string output;
 
   // +=========================================================================+
   // | [>] CONSTRUCTORs/DESTRUCTORs                                 ( public ) |
@@ -98,18 +188,23 @@ struct gzip_context {
   gzip_context(const gzip_context&) = delete;
   gzip_context& operator=(const gzip_context&) = delete;
   ~gzip_context() {
-    if (initialized) deflateEnd(&stream);
+    if (compressor) libdeflate_free_compressor(compressor);
   }
 
   // +=========================================================================+
-  // | [>] reset                                                    ( public ) |
+  // | [>] compress                                                 ( public ) |
   // +-------------------------------------------------------------------------+
-  bool reset() {
-    if (initialized) return deflateReset(&stream) == Z_OK;
-    initialized =
-        deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16,
-                     MAX_MEM_LEVEL, Z_DEFAULT_STRATEGY) == Z_OK;
-    return initialized;
+  bool compress(std::string_view input) {
+    if (!compressor) return false;
+    std::size_t written = 0;
+    output.resize_and_overwrite(
+        libdeflate_gzip_compress_bound(compressor, input.size()),
+        [&](char* bytes, std::size_t capacity) {
+          written = libdeflate_gzip_compress(compressor, input.data(),
+                                             input.size(), bytes, capacity);
+          return written;
+        });
+    return written != 0;
   }
 };
 
@@ -176,6 +271,21 @@ bool checked_add(std::int64_t a, std::int64_t b, std::int64_t& result) {
   result = a + b;
   return true;
 }
+
+#if DOBA_HTTPARENA_FULL
+// +===========================================================================+
+// | [>] checked_multiply                                         ( function ) |
+// +---------------------------------------------------------------------------+
+bool checked_multiply(std::int64_t a, std::int64_t b, std::int64_t& result) {
+  constexpr auto low = std::numeric_limits<std::int64_t>::min();
+  constexpr auto high = std::numeric_limits<std::int64_t>::max();
+  if ((a > 0 && ((b > 0 && a > high / b) || (b < 0 && b < low / a))) ||
+      (a < 0 && ((b > 0 && a < low / b) || (b < 0 && a < high / b))))
+    return false;
+  result = a * b;
+  return true;
+}
+#endif
 
 // /////////////////////////////////////////////////////////////////////////////
 // +---------------------------------------------------------------------------+
@@ -303,34 +413,99 @@ int main() {
   }
   const std::string dataset_text(std::istreambuf_iterator<char>{dataset_file},
                                  std::istreambuf_iterator<char>{});
-  rapidjson::Document dataset;
-  dataset.Parse(dataset_text.c_str());
-  if (dataset.HasParseError() || !dataset.IsArray()) {
-    std::cerr << "invalid dataset\n";
+  std::vector<dataset_item> dataset;
+  const auto dataset_error = glz::read<glz::opts{
+      .error_on_unknown_keys = false, .error_on_missing_keys = true}>(
+      dataset, dataset_text);
+  if (dataset_error) {
+    std::cerr << "invalid dataset: "
+              << glz::format_error(dataset_error, dataset_text) << '\n';
     return 1;
   }
+  for (const auto& item : dataset) {
+    if (item.extra.contains("total")) {
+      std::cerr << "invalid dataset: total is a computed response field\n";
+      return 1;
+    }
+  }
 #endif
+  // Leave headroom above CON-1M: Linux partitions admission among workers,
+  // and SO_REUSEPORT need not distribute connections evenly. This is a limit,
+  // not a preallocation; keep the library's other memory/buffering defaults.
+  constexpr std::size_t max_connections = 2'000'000;
   policies http_configuration;
-  http_server<> http_server(
-      {.worker_count = workers, .ip = "0.0.0.0", .port = port},
-      http_configuration);
+  http_server<> http_server({.worker_count = workers,
+                             .max_connections = max_connections,
+                             .ip = "0.0.0.0",
+                             .port = port},
+                            http_configuration);
   http_server.add_route("GET", "/pipeline", [](const request&, response& res) {
     res.ok_200();
     res.add_header("Content-Type", "text/plain").set_body("ok");
   });
+  // Compliance uses the same listener, parser and body/header APIs as every
+  // benchmark route. Do not give /spec a stricter parsing policy.
+  const auto spec_get = [](const request&, response& res) {
+    res.ok_200().add_header("Content-Type", "text/plain").set_body("spec ok");
+  };
+  http_server.add_route("GET", "/spec", spec_get);
+  http_server.add_route("HEAD", "/spec", spec_get);
+  const auto discard_body = [](const request& req) {
+    if (!req.has_body_reader()) return true;
+    std::array<std::byte, 4096> buffer{};
+    for (;;) {
+      const auto state = req.get_body_reader()->read(buffer);
+      if (state.has_error || (!state.complete && !state.produced)) return false;
+      if (state.complete) return true;
+    }
+  };
+  http_server.add_route(
+      "OPTIONS", "/spec", [discard_body](const request& req, response& res) {
+        if (!discard_body(req)) {
+          res.bad_request_400();
+          return;
+        }
+        res.ok_200().add_header("Allow", "GET, HEAD, POST, OPTIONS");
+      });
+  const auto echo_body = [](const request& req, response& res) {
+    res.ok_200()
+        .add_header("Content-Type", "application/octet-stream")
+        .set_body(req.get_body_reader());
+  };
+  http_server.add_route("POST", "/spec", echo_body);
+  // Resilience's body/framing attacks use /echo on the plaintext listener.
+  http_server.add_route("POST", "/echo", echo_body);
+  http_server.add_route("GET", "/", spec_get);
+  const auto echo_headers = [discard_body](const request& req, response& res) {
+    if (!discard_body(req)) {
+      res.bad_request_400();
+      return;
+    }
+    std::string body;
+    for (std::size_t index = 0; index < req.get_headers_length(); ++index) {
+      const auto header = req.get_header(index);
+      body.append(header.first)
+          .append(": ")
+          .append(header.second)
+          .push_back('\n');
+    }
+    res.ok_200().add_header("Content-Type", "text/plain").set_body(body);
+  };
+  http_server.add_route("GET", "/spec/headers", echo_headers);
+  http_server.add_route("POST", "/spec/headers", echo_headers);
   // Parse every value; HttpArena changes them to catch canned replies.
-  http_server.add_route("GET", "/baseline11",
-                        [](const request& req, response& res) {
-                          res.ok_200();
-                          std::int64_t value = 0;
-                          if (!read_query_sum(req, value)) {
-                            res.bad_request_400();
-                            res.set_body("invalid request");
-                            return;
-                          }
-                          res.add_header("Content-Type", "text/plain")
-                              .set_body(std::to_string(value));
-                        });
+  const auto baseline_get = [](const request& req, response& res) {
+    res.ok_200();
+    std::int64_t value = 0;
+    if (!read_query_sum(req, value)) {
+      res.bad_request_400();
+      res.set_body("invalid request");
+      return;
+    }
+    res.add_header("Content-Type", "text/plain")
+        .set_body(std::to_string(value));
+  };
+  http_server.add_route("GET", "/baseline11", baseline_get);
   http_server.add_route("POST", "/baseline11",
                         [](const request& req, response& res) {
                           res.ok_200();
@@ -390,52 +565,36 @@ int main() {
       return;
     }
     const bool gzip = quality[1] > 0 && quality[1] >= quality[2];
-    const auto count = std::min<std::uint64_t>(requested_count, dataset.Size());
-    rapidjson::StringBuffer buffer;
-    rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
-    writer.StartObject();
-    writer.Key("items");
-    writer.StartArray();
-    for (std::uint64_t i = 0; i < count; ++i) {
-      const auto& item = dataset[static_cast<rapidjson::SizeType>(i)];
-      writer.StartObject();
-      for (auto field = item.MemberBegin(); field != item.MemberEnd();
-           ++field) {
-        field->name.Accept(writer);
-        field->value.Accept(writer);
+    const auto count = std::min<std::uint64_t>(requested_count, dataset.size());
+    thread_local std::vector<processed_item> items;
+    thread_local std::string body;
+    items.resize(static_cast<std::size_t>(count));
+    for (std::size_t i = 0; i < items.size(); ++i) {
+      const auto& item = dataset[i];
+      std::int64_t total = 0;
+      if (!checked_multiply(item.price, item.quantity, total) ||
+          !checked_multiply(total, multiplier, total)) {
+        res.bad_request_400().set_body("total overflow");
+        return;
       }
-      writer.Key("total");
-      writer.Int64(item["price"].GetInt64() * item["quantity"].GetInt64() *
-                   multiplier);
-      writer.EndObject();
+      items[i] = {item.id,       item.name,   item.category, item.price,
+                  item.quantity, item.active, item.tags,     &item.rating,
+                  total,         &item.extra};
     }
-    writer.EndArray();
-    writer.Key("count");
-    writer.Uint64(count);
-    writer.EndObject();
-
-    std::string_view body(buffer.GetString(), buffer.GetSize());
+    body.clear();
+    if (glz::write_json(json_payload{items, count}, body)) {
+      res.internal_server_error_500();
+      return;
+    }
     res.add_header("Content-Type", "application/json");
     if (gzip) {
       thread_local gzip_context compressor;
-      if (!compressor.reset()) {
+      if (!compressor.compress(body)) {
         res.internal_server_error_500();
         return;
       }
-      auto& stream = compressor.stream;
-      std::string compressed(deflateBound(&stream, body.size()), '\0');
-      stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(body.data()));
-      stream.avail_in = static_cast<uInt>(body.size());
-      stream.next_out = reinterpret_cast<Bytef*>(compressed.data());
-      stream.avail_out = static_cast<uInt>(compressed.size());
-      const int result = deflate(&stream, Z_FINISH);
-      if (result != Z_STREAM_END) {
-        res.internal_server_error_500();
-        return;
-      }
-      compressed.resize(stream.total_out);
       res.add_header("Content-Encoding", "gzip");
-      res.set_body(compressed);
+      res.set_body(compressor.output);
     } else {
       res.set_body(body);
     }
@@ -443,6 +602,7 @@ int main() {
   http_server.add_route("GET", "/json/:count", json_handler);
   martianlabs::doba::transport::tls_policies tls_configuration;
   tls_configuration.worker_count = workers;
+  tls_configuration.max_connections = max_connections;
   tls_configuration.ip = "0.0.0.0";
   tls_configuration.port = "8081";
   if (const char* configured = std::getenv("TLS_PORT")) {
@@ -462,6 +622,7 @@ int main() {
       private_key ? private_key : "/certs/server.key";
   martianlabs::doba::https_server<> tls_server(tls_configuration,
                                                http_configuration);
+  tls_server.add_route("GET", "/baseline11", baseline_get);
   tls_server.add_route("GET", "/json/:count", json_handler);
   // Let static_file_server validate and select files, including compressed
   // siblings. Share one cache budget across workers; do not preload files.
@@ -475,17 +636,16 @@ int main() {
       static_path ? static_path : "/data/static";
   tls_server.add_controller<static_file_server>("/static", static_root,
                                                 static_configuration);
-  tls_server.add_route("POST", "/echo", [](const request& req, response& res) {
-    res.ok_200();
-    res.add_header("Content-Type", "application/octet-stream")
-        .set_body(req.get_body_reader());
-  });
+  tls_server.add_route("POST", "/echo", echo_body);
 #endif
   http_server.start();
 #if DOBA_HTTPARENA_FULL
   tls_server.start();
   std::cerr << "workers per listener: " << workers << "; HTTP port: " << port
-            << "; TLS port: " << tls_configuration.port << '\n';
+            << "; TLS port: " << tls_configuration.port
+            << "; JSON: Glaze 9.1.0; gzip: libdeflate "
+            << LIBDEFLATE_VERSION_STRING << " level "
+            << DOBA_HTTPARENA_GZIP_LEVEL << '\n';
 #else
   std::cerr << "workers per listener: " << workers << "; HTTP port: " << port
             << "; TCP qualification build (not the full HttpArena image)\n";

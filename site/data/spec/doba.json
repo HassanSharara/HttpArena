@@ -1,0 +1,38 @@
+{
+  "framework": "doba",
+  "dir": "doba",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d50d818",
+      "passed": 156,
+      "total": 159,
+      "warnings": 11,
+      "failed": [
+        {
+          "id": "COMP-HOST-EMPTY-VALUE",
+          "test": "Empty Host header value must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HTTP10-DEFAULT-CLOSE",
+          "test": "HTTP/1.0 without keep-alive \u2014 server should close connection after response",
+          "expected": "2xx + close",
+          "got": "400, connection closed",
+          "rfc": "RFC 9112 \u00a79.3",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-LONG-METHOD",
+          "test": "100KB method name should be rejected",
+          "expected": "400, 501 or close",
+          "got": "431, connection closed",
+          "level": "Should"
+        }
+      ]
+    }
+  }
+}
