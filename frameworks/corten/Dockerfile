@@ -4,12 +4,11 @@ ENV ZSTD_SYS_USE_PKG_CONFIG=1
 WORKDIR /src
 RUN rustup component add llvm-tools
 COPY Cargo.toml Cargo.lock ./
-# Install the CLI from the same Corten revision as the app.
-RUN cli_rev=94de1cca002fc29b93875356f5049fed3e49810d; \
-    framework_rev=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["dependencies"]["corten"]["rev"])') && \
-    (test "$cli_rev" = "$framework_rev" || { printf 'Corten CLI rev %s does not match framework rev %s\n' "$cli_rev" "$framework_rev" >&2; exit 1; }) && \
-    cargo install --locked --root /usr/local --git https://github.com/corten-run/corten \
-        --rev "$cli_rev" corten-cli
+# Install the CLI from the same Corten release as the app.
+RUN cli_version='=0.6.0'; \
+    framework_version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["dependencies"]["corten"]["version"])') && \
+    (test "$cli_version" = "$framework_version" || { printf 'Corten CLI %s does not match framework %s\n' "$cli_version" "$framework_version" >&2; exit 1; }) && \
+    cargo install --locked --root /usr/local --version "$cli_version" corten-cli
 COPY src ./src
 # Keep fetched sources in the build stage so a replayed layer can still train offline.
 RUN cargo fetch --locked
