@@ -1,0 +1,13 @@
+build/
+
+__pycache__/
+*.pyc
+
+# Mix project that pins muro from Hex for scripts/emit.sh
+emit/_build/
+emit/deps/
+
+# GnuCOBOL build output
+*.o
+*.so
+*.lst

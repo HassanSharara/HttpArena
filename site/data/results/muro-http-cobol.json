@@ -1,0 +1,24 @@
+{
+  "framework": "muro-http-cobol",
+  "results": {
+    "htcpcp-4096": {
+      "framework": "muro-http-cobol",
+      "language": "COBOL",
+      "rps": 42123,
+      "avg_latency": "96.86ms",
+      "p99_latency": "243.50ms",
+      "cpu": "3222.0%",
+      "memory": "129MiB",
+      "connections": 4096,
+      "threads": 96,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "4.40MB/s",
+      "reconnects": 15106,
+      "status_2xx": 315931,
+      "status_3xx": 0,
+      "status_4xx": 105302,
+      "status_5xx": 0
+    }
+  }
+}
