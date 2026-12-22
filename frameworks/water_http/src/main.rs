@@ -12,7 +12,9 @@ use water_http::http::HttpSenderTrait;
 use water_http::server::ServerConfigurations;
 use mimalloc::MiMalloc;
 use serde::Serialize;
-use sonic_rs::{Deserialize,json};
+use serde_json::Value;
+use sonic_rs::{Deserialize, json, JsonValueTrait};
+use water_http::http::status_code::HttpStatusCode;
 
 #[global_allocator]
 static GLOBAL: MiMalloc = MiMalloc;
@@ -188,6 +190,9 @@ WaterController! {
         GET => baseline2 => bss2(context) {
             bs11(context).await
         }
+
+
+        POST => json => js(context) [super::handle_json_round]
 
         POST => baseline2=> bs2_post(context) {
             let a = context.get_from_path_query("a")
@@ -439,10 +444,66 @@ WaterController! {
     }
 }
 
+
+
+
+fn reorder_arrays(value: &mut Value, k: usize) {
+    match value {
+        Value::Array(items) => {
+            let len = items.len();
+            if len > 1 {
+                // Reversing both parts gives the same order as reversing
+                // the whole array and then rotating it right by k.
+                let (left, right) = items.split_at_mut(k % len);
+                left.reverse();
+                right.reverse();
+            }
+            for item in items {
+                reorder_arrays(item, k);
+            }
+        }
+        Value::Object(fields) => {
+            for field in fields.values_mut() {
+                reorder_arrays(field, k);
+            }
+        }
+        // serde_json reads the integer -0 as -0.0. Whole numbers in this
+        // profile must round-trip as integers.
+        Value::Number(n) if n.is_f64() && n.as_f64() == Some(0.0) => *n = 0.into(),
+        _ => {}
+    }
+}
+
+
 functions_builder!{
 
 
 
+    async fn handle_json_round(context) {
+        let k  = context.get_from_path_query("q").map(|e|e.parse::<usize>().unwrap_or(1)).unwrap_or(1);
+        let body = match context.get_body_full_bytes().await {
+            Ok(Some(bytes))=>{bytes}
+            _=>{
+                _= context.send_status_code_as_final_response(HttpStatusCode::INTERNAL_SERVER_ERROR).await;
+                return}
+        };
+
+        if body.len() > (1024 * 1024) { context.send_status_code_as_final_response(HttpStatusCode::PAYLOAD_TOO_LARGE).await;return}
+
+        let Ok (mut json_value) = sonic_rs::from_slice::<Value>(&body)
+        else {
+            _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
+            return
+        };
+
+        if k > 999_999_999 || !(json_value.is_object() || json_value.is_array()) {
+            _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
+            return
+        }
+        reorder_arrays(&mut json_value,k);
+
+        _= context.send_json(&json_value).await;
+    }
 
     async fn echo_headers(context){
         let mut out = String::new();
@@ -466,9 +527,7 @@ functions_builder!{
             match context.get_body_full_bytes().await {
                 Ok(Some(bytes)) => {bytes}
                 _=>{
-                    _= context.send_status_code_as_final_response(
-                        http::status_code::HttpStatusCode::BAD_REQUEST
-                    ).await;
+                    _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
                     return
                 }
             };

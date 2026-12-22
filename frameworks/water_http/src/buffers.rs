@@ -59,18 +59,18 @@ pub const FORTUNES_MODELS_MAX_KEPT_CAPACITY: usize = 64;
 pub const FORTUNES_MODELS_MAX_CACHED: usize = 64;
 
 /// fortunes html
-pub const FORTUNES_BYTES_DEFAULT_CAPACITY: usize = 2 * 1024;
-pub const FORTUNES_BYTES_MAX_KEPT_CAPACITY: usize = 64 * 1024;
-pub const FORTUNES_BYTES_MAX_CACHED: usize = 64;
+pub const FORTUNES_BYTES_DEFAULT_CAPACITY: usize = 8 * 1024;
+pub const FORTUNES_BYTES_MAX_KEPT_CAPACITY: usize = 8 * 1024;
+pub const FORTUNES_BYTES_MAX_CACHED: usize = 50;
 
 /// db items models (`/async-db` limits the result to 50 rows)
 pub const DB_ITEMS_MODELS_DEFAULT_CAPACITY: usize = 50;
 pub const DB_ITEMS_MODELS_MAX_KEPT_CAPACITY: usize = 128;
-pub const DB_ITEMS_MODELS_MAX_CACHED: usize = 64;
+pub const DB_ITEMS_MODELS_MAX_CACHED: usize = 50;
 
 /// db items json
 pub const DB_ITEMS_BYTES_DEFAULT_CAPACITY: usize = 16 * 1024;
-pub const DB_ITEMS_BYTES_MAX_KEPT_CAPACITY: usize = 256 * 1024;
+pub const DB_ITEMS_BYTES_MAX_KEPT_CAPACITY: usize = 16 * 1024;
 pub const DB_ITEMS_BYTES_MAX_CACHED: usize = 64;
 
 // ----------------------------------------------------------------------
