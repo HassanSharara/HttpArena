@@ -2462,6 +2462,8 @@ def build_rulebook():
         "pages": rule_pages,
         "profiles": profiles,
         "spec": spec,
+        # a December Hackathon entry runs a test that is no profile, by rules of its own
+        "hackathon": {"test": HACKATHON_PROFILE, "url": SITE + HACKATHON_LLMS_URL},
         "meta": {"types": [*CMP_TYPES, "engine", "infrastructure"], "frameworkTypes": list(CMP_TYPES),
                  "modes": ["standard", "tuned"], "axes": list(CMP_AXES),
                  "spec": list(SPEC_SUITES),

@@ -21,12 +21,13 @@ An entry follows the rules for [every entry](all-entries/), then the rules of it
 
 ## Deciding the type
 
-The type follows what the entry does, checked in this order: a released proxy or file server run from its own configuration is infrastructure, a server that leaves the application's HTTP work to it or has a server, JSON or TLS of its own is an engine, and one that does that work on published libraries is a framework.
+The type follows what the entry does, checked in this order: a published proxy or file server run from its own configuration is infrastructure; a server that leaves the application's HTTP work to it, runs TLS of its own, or whose server or JSON is written for the entry is an engine; and one that does that work on published libraries is a framework.
 
-1. A released reverse proxy or static-file server, run from its own configuration, that answers the benchmark's endpoints only through modules loaded the way the server documents, is **infrastructure**. Endpoints written in a general scripting layer it embeds - Lua, PHP, mruby - make it something other than infrastructure, and rules 2 and 3 decide what.
+1. A published reverse proxy or static-file server, run from its own configuration, that answers the benchmark's endpoints only through modules loaded the way the server documents, is **infrastructure**. Endpoints written in a general scripting layer it embeds - Lua, PHP, mruby - make it something other than infrastructure, and rules 2 and 3 decide what.
 2. It is an **engine** if any of these holds:
    - its handlers are written directly against a protocol interface: WSGI, ASGI, Rack, Ring, FastCGI
    - it is a runtime's built-in server, whatever routing it offers, or a server that leaves routing, request parsing or response building to the application
-   - its server, its JSON or its TLS is written for the entry: code in the entry's directory rather than a published framework or library
+   - its server or its JSON is written for the entry: code in the entry's directory rather than a published framework or library
+   - its TLS is its own: a handshake or a record layer, over TCP or QUIC, that is not an [established TLS library's](frameworks/#tls-and-quic), in the entry or in the framework
 3. A server that routes requests, parses them and builds responses for the application, with JSON and TLS from published libraries, is a **framework** entry; a new one also runs every scored profile of each family it enters. Its tier then grades how proven it is in production.
 

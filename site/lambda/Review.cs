@@ -29,6 +29,9 @@ using System.Text.RegularExpressions;
 /// <summary>The rules as published. Spec is the /spec route's contract, which the compliance suites run against.</summary>
 public sealed record Book(string Site, string Commit, RuleSection Review, RulePage[] Pages, ProfileRules[] Profiles, ProfileRules Spec, MetaFields Meta)
 {
+    /// <summary>The December Hackathon's test, and where its rules are.</summary>
+    public HackathonTest Hackathon { get; init; }
+
     /// <summary>Every profile, and the /spec route.</summary>
     public IEnumerable<ProfileRules> AllProfiles => Profiles.Append(Spec);
 
@@ -95,6 +98,9 @@ public sealed record ProfileSection(string Page, string Anchor, int Level, strin
 /// <summary>Which leagues count a profile in their composite.</summary>
 public sealed record Scoring(bool Framework, bool Engine, bool Infrastructure);
 
+/// <summary>A test that is no profile of the board, and the page with its rules.</summary>
+public sealed record HackathonTest(string Test, string Url);
+
 /// <summary>What meta.json may hold.</summary>
 public sealed record MetaFields(string[] Types, string[] FrameworkTypes, string[] Modes, string[] Axes, string[] Spec, string[] Keys, string Url);
 
@@ -155,6 +161,9 @@ public sealed class ReviewTools(Rulebook rulebook)
 {
     private const int MaxResults = 30;
 
+    // the documents search_rules names where none holds every word: the best of them say where to look
+    private const int MaxPartial = 10;
+
     // a word's hits in a body count up to this many: a long page saying it often is no better a match
     private const int MaxBodyHits = 3;
 
@@ -165,7 +174,8 @@ public sealed class ReviewTools(Rulebook rulebook)
     private static readonly Regex LinkTarget = new(@"\]\([^)\s]+\)");
 
     private const string Verdict = "Verdict: approve | changes | reclassify\n" +
-                                   "Then a line per finding: [Violation|Reclassify|Bug|Note] <rule-id> <file:line>: <what the code does> → <what resolves it>\n";
+                                   "Then a line per finding: [Violation|Reclassify|Bug|Note] <rule-id> <file:line>: <what the code does> → <what resolves it>\n" +
+                                   "One already on main that the pull request neither adds nor touches holds nothing back: [Violation, follow-up]\n";
 
     [Tool(ReadOnly = true, Idempotent = true)]
     [Summary("Call it first, once: the review procedure.")]
@@ -205,6 +215,11 @@ public sealed class ReviewTools(Rulebook rulebook)
         if (!root.IsObject)
         {
             throw new ProviderException(ResponseStatus.BadRequest, "meta.json has to be a JSON object.");
+        }
+
+        if (book.Hackathon is { } hackathon && root["tests"] is { IsArray: true } tests && tests.Items.Any(t => t.AsString() == hackathon.Test))
+        {
+            return $"A December Hackathon entry follows the hackathon's rules, {hackathon.Url}, and the rules for every entry, rule(\"all-entries\"): where the two differ, as on code sent compiled, the hackathon's hold. No other rule here binds it.\n";
         }
 
         var entry = Declared.Read(root, Declared.NamesIn(meta), book, out var problems, out var checks);
@@ -275,7 +290,7 @@ public sealed class ReviewTools(Rulebook rulebook)
 
             if (named.Count > 0)
             {
-                text.Append("Checks, each read with rule(\"<this link>#<anchor>\"): ").Append(string.Join(", ", named)).Append(".\n");
+                text.Append("Checks, each read with rule(\"").Append(profile.Id).Append("#<anchor>\"): ").Append(string.Join(", ", named)).Append(".\n");
             }
             else
             {
@@ -378,24 +393,29 @@ public sealed class ReviewTools(Rulebook rulebook)
 
     [Tool(ReadOnly = true, Idempotent = true)]
     [Summary("Call it for a pattern no rule of the checklist covers.")]
-    public async ValueTask<string> SearchRules([Summary("Words a rule holds, every one of them, such as: cache static disk"), MaxLength(200)] string query)
+    public async ValueTask<string> SearchRules([Summary("Words a rule holds, such as: cache static disk"), MaxLength(200)] string query)
     {
         var book = await rulebook.GetAsync();
 
-        var words = query.ToLowerInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(Stem).Distinct().ToArray();
+        var words = query.ToLowerInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
+                         .Where(w => w.Any(char.IsLetterOrDigit)).DistinctBy(Stem).ToArray();
 
         if (words.Length == 0)
         {
             throw new ProviderException(ResponseStatus.BadRequest, "Give at least one word to look for.");
         }
 
-        var hits = Documents(book).Select((d, order) => (Document: d, Order: order, Score: Score(d.Title + " " + d.Id, LinkTarget.Replace(d.Body, "]"), words)))
-                                  .Where(h => h.Score > 0)
-                                  .OrderBy(h => h.Document.Rank)
-                                  .ThenByDescending(h => h.Score)
-                                  .ThenBy(h => h.Order)
-                                  .Take(MaxResults)
-                                  .ToList();
+        // the documents that hold every word; where none does, those that hold the most of them, half at least
+        var found = Documents(book).Select((d, order) => Match(d, order, words)).Where(h => h.Missing.Length * 2 <= words.Length).ToList();
+        var complete = found.Any(h => h.Missing.Length == 0);
+
+        var hits = found.Where(h => !complete || h.Missing.Length == 0)
+                        .OrderBy(h => h.Missing.Length)
+                        .ThenBy(h => h.Document.Rank)
+                        .ThenByDescending(h => h.Score)
+                        .ThenBy(h => h.Order)
+                        .Take(complete ? MaxResults : MaxPartial)
+                        .ToList();
 
         var text = new StringBuilder();
 
@@ -403,15 +423,18 @@ public sealed class ReviewTools(Rulebook rulebook)
 
         if (hits.Count == 0)
         {
-            text.Append("Nothing holds every one of these words. Try fewer, or other words for the same thing.\n");
+            text.Append("Nothing holds ").Append(words.Length == 1 ? "this word" : "even half of these words")
+                .Append(". The rules may use other words for it, or leave the case open: then the review says so rather than deciding it.\n");
             return text.ToString();
         }
 
-        text.Append("The rules that bind come first, then the profiles' pages and the pages of reference; rule(id) reads one.\n\n");
+        text.Append(complete ? "The rules that bind come first, then the profiles' pages and the pages of reference; rule(id) reads one.\n\n"
+                             : "Nothing holds every one of these words. These hold the most of them; rule(id) reads one.\n\n");
 
-        foreach (var (document, _, _) in hits)
+        foreach (var (document, _, _, missing) in hits)
         {
-            text.Append("- `").Append(document.Id).Append("`: ").Append(document.Title).Append('\n');
+            text.Append("- `").Append(document.Id).Append("`: ").Append(document.Title)
+                .Append(missing.Length > 0 ? $" (without: {string.Join(", ", missing)})" : "").Append('\n');
         }
 
         return text.ToString();
@@ -419,6 +442,9 @@ public sealed class ReviewTools(Rulebook rulebook)
 
     /// <summary>Something search_rules looks in: Rank 0 binds, 1 is a profile's contract, 2 a page of reference.</summary>
     private sealed record Document(string Id, string Title, string Body, int Rank);
+
+    /// <summary>A document as a query finds it: its place among all of them, how well it matches, and the words it does not hold.</summary>
+    private sealed record Hit(Document Document, int Order, int Score, string[] Missing);
 
     /// <summary>
     /// The rules, every line of every profile's box under the type it binds, the sections of every profile's contract, and the
@@ -456,26 +482,43 @@ public sealed class ReviewTools(Rulebook rulebook)
         }
     }
 
-    /// <summary>Every word must be there, at the start of a word; a hit in the title counts ten, the body's count up to <see cref="MaxBodyHits"/>.</summary>
-    private static int Score(string title, string body, string[] words)
+    /// <summary>Which of the words the document holds, each at the start of a word; a hit in the title counts ten, the body's count up to <see cref="MaxBodyHits"/>.</summary>
+    private static Hit Match(Document document, int order, string[] words)
     {
+        var title = document.Title + " " + document.Id;
+        var body = LinkTarget.Replace(document.Body, "]");
+
+        // "precomputed" finds "pre-computed", and the other way round
+        var joinedTitle = Joined(title);
+        var joinedBody = Joined(body);
+
         var score = 0;
+        var missing = new List<string>();
 
         foreach (var word in words)
         {
-            var inTitle = Count(title, word);
-            var inBody = Count(body, word);
+            var stem = Stem(word);
+            var points = Points(title, body, stem);
 
-            if (inTitle + inBody == 0)
+            if (points == 0)
             {
-                return 0;
+                points = Points(joinedTitle, joinedBody, Joined(stem));
             }
 
-            score += inTitle * 10 + Math.Min(inBody, MaxBodyHits);
+            if (points == 0)
+            {
+                missing.Add(word);
+            }
+
+            score += points;
         }
 
-        return score;
+        return new(document, order, score, [.. missing]);
     }
+
+    private static int Points(string title, string body, string stem) => Count(title, stem) * 10 + Math.Min(Count(body, stem), MaxBodyHits);
+
+    private static string Joined(string text) => text.Replace("-", "");
 
     /// <summary>A word without the ending -ing, -ed or -s, so that "streaming" finds "streamed" and "caches" finds "cache".</summary>
     private static string Stem(string word)
@@ -489,6 +532,12 @@ public sealed class ReviewTools(Rulebook rulebook)
     private static int Count(string text, string word)
     {
         const int MaxEnding = 3;
+
+        // what is left of "-" without its hyphens: the search below would find it everywhere, for ever
+        if (word.Length == 0)
+        {
+            return 0;
+        }
 
         var count = 0;
 
@@ -533,10 +582,10 @@ public sealed class ReviewTools(Rulebook rulebook)
         text.Append('\n');
     }
 
-    /// <summary>Every rule that binds the entry, as the sentence it opens with, under its page's link; the pages of reference by their anchors.</summary>
+    /// <summary>Every rule that binds the entry, by its id, as the sentence it opens with, under its page's link; the pages of reference by their ids.</summary>
     private static void AppendChecklist(StringBuilder text, Declared entry, Book book)
     {
-        text.Append("## Rules\n\nA rule's link is its page's with its #anchor; rule(id) gives its full text.\n\n");
+        text.Append("## Rules\n\nrule(id) gives a rule's full text. Its link is its page's, with the #anchor of its id.\n\n");
 
         var reference = new List<RulePage>();
 
@@ -550,10 +599,10 @@ public sealed class ReviewTools(Rulebook rulebook)
 
             text.Append("### ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append("): ").Append(page.Url).Append("\n\n");
 
-            foreach (var rule in page.Rules)
+            // the text above a page's first heading introduces its rules and states none of its own
+            foreach (var rule in page.Rules.Where(r => r.Anchor.Length > 0))
             {
-                // the text above the first heading is the page's own, cited by the page's link
-                text.Append(rule.Anchor.Length > 0 ? $"- #{rule.Anchor}: " : "").Append(rule.Check ?? rule.Title).Append('\n');
+                text.Append("- `").Append(rule.Id).Append("`: ").Append(rule.Check ?? rule.Title).Append('\n');
             }
 
             text.Append('\n');
@@ -562,7 +611,7 @@ public sealed class ReviewTools(Rulebook rulebook)
         if (reference.Count > 0)
         {
             text.Append("Reference, for rule(id) where the review needs it: ")
-                .Append(string.Join("; ", reference.Select(p => $"{p.Key} ({string.Join(", ", p.Rules.Where(r => r.Anchor.Length > 0).Select(r => "#" + r.Anchor))})")))
+                .Append(string.Join(", ", reference.SelectMany(p => p.Rules).Where(r => r.Anchor.Length > 0).Select(r => $"`{r.Id}`")))
                 .Append(".\n\n");
         }
     }
@@ -590,7 +639,7 @@ public sealed class ReviewTools(Rulebook rulebook)
 
         text.Append(key switch
         {
-            "tuned" => "A tuned entry's code is bound by each box's Standard line, its configuration by the Tuned line. ",
+            "tuned" => "A tuned entry's code is bound by each box's Standard line, its configuration by the Tuned line; one line alone is both. ",
             "infrastructure" => "Where a box has no infrastructure line, its engine line binds. ",
             _ => ""
         });
@@ -643,7 +692,7 @@ public sealed class ReviewTools(Rulebook rulebook)
         {
             text.Append(": no line for ").Append(entry.Type ?? "this type").Append(" entries; the rules above apply.\n");
         }
-        else if (bound == "tuned" && profile.Rules.TryGetValue("standard", out var code))
+        else if (bound == "tuned" && profile.Rules.TryGetValue("standard", out var code) && code != rule)
         {
             // a tuned entry's implementation is Standard's; its tuned rule adds only configuration (tuned.md)
             text.Append(":\n  - Standard: ").Append(code).Append("\n  - Tuned: ").Append(rule).Append('\n');
@@ -957,15 +1006,14 @@ public sealed class Declared
         if (framework)
         {
             // a new framework entry runs every profile its league scores in each family it enters (frameworks/_index.md, Coverage)
-            foreach (var family in families)
-            {
-                var scored = book.Profiles.Where(p => p.Family == family.Key && p.Scored.Framework && !p.New).Select(p => p.Id).ToList();
-                var missing = scored.Where(p => !tests.Contains(p)).ToList();
+            var partial = families.Select(f => (f.First().FamilyLabel, Missing: book.Profiles.Where(p => p.Family == f.Key && p.Scored.Framework && !p.New && !tests.Contains(p.Id)).Select(p => p.Id).ToList()))
+                                  .Where(f => f.Missing.Count > 0)
+                                  .Select(f => $"{f.FamilyLabel} without {string.Join(", ", f.Missing)}")
+                                  .ToList();
 
-                if (missing.Count > 0)
-                {
-                    problems.Add(new($"`tests` enters the {family.First().FamilyLabel} family without {string.Join(", ", missing)}. The family counts {string.Join(", ", scored)} for frameworks: a new framework entry runs every one, with a result on each, counted over every directory that shares its display_name, or it is an engine. An entry already on the board that covers less is accepted as it is for now.", "frameworks#coverage"));
-                }
+            if (partial.Count > 0)
+            {
+                checks.Add(new($"Coverage: `tests` enters {string.Join("; ", partial)}. A new framework entry runs every scored profile of each family it enters, counted over every directory that shares its display_name, or it is an engine. One already on the board that covers less is accepted as it is for now.", "frameworks#coverage"));
             }
 
             if (hasCompleteness && completeness.IsObject)
@@ -974,7 +1022,7 @@ public sealed class Declared
 
                 if (undone.Count > 0)
                 {
-                    checks.Add(new($"`completeness` says {string.Join(", ", undone)} is not done: check that the server does it at all. One that leaves routing, request parsing or response building to the application is an engine, not a framework.", "frameworks"));
+                    checks.Add(new($"`completeness` says {string.Join(", ", undone)} is not done: check that the server does it at all. One that leaves routing, request parsing or response building to the application is an engine, not a framework.", "frameworks#http-work"));
                 }
             }
 

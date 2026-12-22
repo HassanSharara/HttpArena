@@ -91,11 +91,13 @@ GET /async-db?min=10&max=50&limit=20 HTTP/1.1
 
 All numeric fields (`price`, `quantity`, `rating.score`, `rating.count`) are integers - no floats anywhere. The `count` field must be dynamically computed from the number of returned items, not hardcoded.
 
-When Postgres is unavailable or the query returns no rows, return:
+When Postgres cannot be reached or the query returns no rows, return:
 
 ```json
 {"items":[],"count":0}
 ```
+
+A query that fails for any other reason is an error, answered with a `5xx`.
 
 ## Environment variables
 
@@ -121,7 +123,7 @@ The benchmark runner provides these environment variables to your container:
 
 The benchmark runner starts Postgres and waits for the seed data to be fully loaded before starting your framework container. By the time your server starts, Postgres is ready and accepting connections.
 
-**Recommended: lazy initialization with retry.** As a safety net, handle the case where the initial connection fails gracefully. Do not crash the server - return the empty fallback response and retry on the next request. The fallback is only for a database that cannot be reached: a request that finds every pooled connection busy waits for one, and never answers the fallback instead.
+**Recommended: lazy initialization with retry.** As a safety net, handle the case where the initial connection fails gracefully. Do not crash the server - return the empty fallback response and retry on the next request. The fallback is only for a database that cannot be reached: a request that finds every pooled connection busy waits for one, and a query that fails on a working connection is a `5xx`. Neither answers the fallback instead.
 
 ```
 # Pseudocode
@@ -136,7 +138,8 @@ on_request /async-db:
         try: pg_pool = connect(DATABASE_URL)
         catch: return {"items":[],"count":0}
     try: return query(pg_pool)
-    catch: pg_pool = null; return {"items":[],"count":0}
+    catch connection lost: pg_pool = null; return {"items":[],"count":0}
+    catch any other error: return 500  # never the fallback
 ```
 
 ## Parameters

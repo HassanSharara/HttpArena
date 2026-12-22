@@ -34,7 +34,7 @@ Pre-compressed versions of all text files (`.gz` at level 9, `.br` at level 11) 
 
 ## Compression
 
-Compression is **optional**. On **Standard** entries it must come from the framework's standard middleware or built-in static file handler - no handmade compression code. Serving the pre-compressed `.br`/`.gz` files already on disk is allowed for every entry type. **Tuned** entries may use any compression approach. The type rules at the top of this page and [Static Files](/docs/add-framework/implementation-rules/static-files/) have the details.
+Compression is **optional**. On framework entries, standard or tuned, it must come from the framework's standard middleware or built-in static file handler - no handmade compression code. A tuned entry may configure that compression, such as its level. Engine and infrastructure entries may compress any way they like. Serving the pre-compressed `.br`/`.gz` files already on disk is allowed for every entry type. The type rules at the top of this page and [Static Files](/docs/add-framework/implementation-rules/static-files/) have the details.
 
 Whatever an entry serves, the cache behind it has to follow the disk: replace a file and the next response must carry the new bytes. Validation checks this.
 

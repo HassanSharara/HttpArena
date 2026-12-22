@@ -56,7 +56,7 @@ Content-Type: image/svg+xml
 
 ## Only files under /data/static
 
-The static handler must not serve anything from outside `/data/static`, whichever way the path is written. The rule and what validation sends are under [static-tls](/docs/test-profiles/h1/static-tls/implementation/#only-files-under-datastatic).
+The static handler must not serve anything from outside `/data/static`, whichever way the path is written. The rule and what validation sends are under [static-tls](/docs/test-profiles/h1/static-tls/implementation/#only-files-under-data-static).
 
 ## Parameters
 
