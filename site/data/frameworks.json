@@ -473,7 +473,7 @@
   },
   "cinatra": {
     "dir": "cinatra",
-    "description": "cinatra C++20 coroutine HTTP server with one event loop per available CPU and native SO_REUSEPORT acceptors. Buffered JSON through iguana, gzip compression, and native HTTP/1.1 TLS and WebSocket listeners.",
+    "description": "cinatra C++20 coroutine HTTP server with one event loop per available CPU and native SO_REUSEPORT acceptors. Dynamic and typed JSON through iguana, gzip compression, and native HTTP/1.1 TLS and WebSocket listeners.",
     "repo": "https://github.com/qicosmos/cinatra",
     "type": "flagship",
     "engine": "Asio / async_simple",
