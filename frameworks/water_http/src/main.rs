@@ -195,28 +195,7 @@ WaterController! {
 
         POST => json => js(context) [super::handle_json_round]
 
-        POST => baseline2=> bs2_post(context) {
-            let a = context.get_from_path_query("a")
-            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
-            let b = context.get_from_path_query("b")
-            .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
 
-            let res = a + b;
-            let body = unsafe{
-                std::str::from_utf8_unchecked(
-                    context.get_body_full_bytes().await
-            .unwrap_or(None).map(|s|s.as_slice())
-            .unwrap_or(&[])
-                )
-            }.parse::<i64>().unwrap_or(0);
-             let mut sender = context.sender();
-            sender.set_header_ef("Content-Type","text/plain");
-            // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
-            // sender.set_header_ef("Date",date);
-           _=sender.send_data_as_final_response(http::ResponseData::String(
-               ( res + body ).to_string()
-            )).await;
-        }
 
 
         POST => baseline11 => bs11_post(context) async {
@@ -226,19 +205,19 @@ WaterController! {
             .map(|q| q.parse::<i64>().unwrap_or(0)).unwrap_or(0);
 
                 let  fr = a + b;
+               let body_bytes = context.get_body_full_bytes().await
+               .unwrap_or(None).map(|s|s.as_slice())
+               .unwrap_or(&[]);
                 let b = unsafe{
                 std::str::from_utf8_unchecked(
-                    context.get_body_full_bytes().await
-            .unwrap_or(None).map(|s|s.as_slice())
-            .unwrap_or(&[])
+                    body_bytes
                 )
             }.parse::<i64>().unwrap_or(0);
 
 
             let mut sender = context.sender();
             sender.set_header_ef("Content-Type","text/plain");
-            // let date = httpdate::fmt_http_date(std::time::SystemTime::now());
-            // sender.set_header_ef("Date",date);
+
            _=sender.send_data_as_final_response(http::ResponseData::String(
                ( fr + b ).to_string()
             )).await;
@@ -507,8 +486,9 @@ functions_builder!{
             return
         }
         reorder_arrays(&mut json_value,k);
-
-        _= context.send_json(&json_value).await;
+        let mut sender = context.sender();
+        sender.set_header_ef("Content-Type","application/json");
+        _=sender.send_json(&json_value).await;
     }
 
     async fn echo_headers(context){
