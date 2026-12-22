@@ -555,6 +555,30 @@ restore_static_probe() {
 #   * for the compressed pass, the .br and .gz twins are replaced alongside the
 #     original, so an entry that caches variants cannot hide behind them.
 #
+# Path traversal on a static listener. scripts/validate-traversal.py sends
+# "../" in the encodings file handlers have been fooled by, byte for byte, and
+# fails if anything from outside /data/static comes back: the dataset, the
+# TLS private key under /certs, /proc/version or /etc/passwd.
+#
+# $1 label  $2 port  $3 h1|h2  $4 docs url
+traversal_check() {
+    local label="$1" port="$2" proto="$3" docs="$4" out passed failed
+    out=$(DATA_DIR="$DATA_DIR" python3 "$SCRIPT_DIR/validate-traversal.py" localhost "$port" "$proto" "$label" 2>&1) || true
+    grep -v '^traversal: ' <<< "$out" || true
+    passed=$(grep -oP '^traversal: \K\d+(?= passed)' <<< "$out" | tail -1 || true)
+    failed=$(grep -oP '^traversal: \d+ passed, \K\d+(?= failed)' <<< "$out" | tail -1 || true)
+    if [ -z "$passed" ] || [ -z "$failed" ]; then
+        # No summary line: the script itself broke, which must not read as a pass.
+        fail_with_link "[$label refuses path traversal]: validate-traversal.py stopped before its summary" "$docs"
+        return
+    fi
+    PASS=$((PASS + passed))
+    FAIL=$((FAIL + failed))
+    if [ "$failed" -gt 0 ]; then
+        echo "        → $docs"
+    fi
+}
+
 # $1 label  $2 url prefix  $3 docs url  $4 target file  $5 accept-encoding
 # $6.. extra curl args
 static_staleness_probe() {
@@ -2156,6 +2180,8 @@ if has_test "static-tls"; then
         "hero.webp" "identity" -k
     static_staleness_probe "static-tls variant follows the disk" "https://localhost:$H1TLS_PORT" "$STATICTLS_DOCS" \
         "app.js" "br;q=1, gzip;q=0.8" -k
+
+    traversal_check "static-tls" "$H1TLS_PORT" h1 "$STATICTLS_DOCS"
 fi
 
 
@@ -2188,6 +2214,8 @@ if has_test "static-h2"; then
         # 404 for missing files
         check_status "GET /static/nonexistent.txt" "404" "$STATIC_H2_DOCS" \
             -sk --http2 "https://localhost:$H2PORT/static/nonexistent.txt"
+
+        traversal_check "static-h2" "$H2PORT" h2 "$STATIC_H2_DOCS"
     fi
 fi
 

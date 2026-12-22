@@ -44,6 +44,10 @@ Whatever an entry serves, the cache behind it has to follow the disk: replace a 
 - **ALPN**: a client that offers only `http/1.1` gets HTTP/1.1, with `http/1.1` selected or no ALPN in the answer; a client that offers none, as wrk, gets HTTP/1.1 too. Advertising `h2` as well is allowed.
 - **Certificates**: the same PEM files used by `json-tls` / `baseline-h2` / `static-h2`, mounted at `/certs/server.crt` and `/certs/server.key`. Frameworks typically read them via environment variables (`TLS_CERT`, `TLS_KEY`) or a hardcoded path, same pattern as the other TLS tests.
 
+## Only files under /data/static
+
+The static handler serves the files in `/data/static` and nothing else on the disk. A request whose path climbs out of it - `../` written plainly, percent-encoded once or twice, with a backslash, as an overlong UTF-8 dot or slash - or that names an absolute path must not get a file from outside it: answer 400, 403 or 404, or redirect. Validation sends these requests and fails the entry if any of them returns the dataset, the TLS private key under `/certs`, `/proc/version` or `/etc/passwd`.
+
 ## What it measures
 
 - Static file serving throughput and correct `Content-Type` handling across file types

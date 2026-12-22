@@ -69,6 +69,10 @@ Content-Type: application/javascript
 | Content types | `text/plain` | CSS, JS, HTML, fonts, SVG, WebP, JSON |
 | h2load mode | Single URI | Multi-URI (`-i` flag, round-robin) |
 
+## Only files under /data/static
+
+The static handler must not serve anything from outside `/data/static`, whichever way the path is written. The rule and what validation sends are under [static-tls](/docs/test-profiles/h1/static-tls/implementation/#only-files-under-datastatic).
+
 ## Parameters
 
 | Parameter | Value |

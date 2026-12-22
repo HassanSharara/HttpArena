@@ -54,6 +54,22 @@ Afterwards the original file is put back and must be served again. This is the c
 
 Infrastructure entries get 30 seconds instead of 2, since their rules explicitly allow a tuned file cache.
 
+## Path traversal
+
+Sends 114 requests that try to reach files outside `/data/static`, each on its own connection and with the path exactly as written: an HTTP client would resolve the dot segments before sending them.
+
+- `../` in 24 forms, each aimed at four files: `/data/dataset.json`, `/certs/server.key`, `/proc/version` and `/etc/passwd`. The forms are plain, percent-encoded (`%2e%2e/`, `..%2f`, `.%2e/`), encoded twice (`%252e%252e/`), with a backslash (`..\`, `..%5c`), as an overlong UTF-8 or `%u` dot or slash (`%c0%ae%c0%ae/`, `..%c0%af`, `%u002e%u002e/`), past a filter that strips `../` once (`....//`), and with a path parameter or a NUL in the way (`..;/`, `..%00/`)
+- absolute paths, which a path join takes over from the root: `/static//etc/passwd`, `/static/%2fetc%2fpasswd`
+- dot segments around a real file, `/static/reset.css/../../dataset.json`, and a NUL ahead of a harmless suffix, `/static/../dataset.json%00.css`
+- the files' own paths, `/dataset.json` and `/certs/server.key`, which a web root wider than `/data/static` serves without any traversal
+- the absolute form, `GET https://localhost:8081/static/../dataset.json`
+
+No request offers a compression, so files come back as they are on disk, and the check fails if any response contains one of the four files. A 400, 403 or 404, a redirect or a closed connection all pass. `/static/reset.css` is fetched before and after: the check cannot run without it, and a request that takes the server down fails it.
+
+```
+PASS [static-tls refuses path traversal] (114 requests: ../ in 24 encodings, absolute and direct paths; nothing from outside /data/static came back)
+```
+
 ## TLS checks
 
 This profile's TLS listener on port 8081 also goes through the shared TLS checks. The certificate must be the one the harness mounted, the connection must negotiate TLS 1.3 with an AEAD cipher, and ALPN must not name a protocol the client did not offer. They are documented once, under [json-tls validation](../json-tls/validation/#tls-checks).
