@@ -2465,6 +2465,20 @@
       "response": true
     }
   },
+  "rapis": {
+    "dir": "rapis",
+    "description": "Rapis is an async Python framework on Granian's RSGI interface. It binds typed handler parameters and serializes JSON with msgspec.",
+    "repo": "https://github.com/sheptalo/rapis",
+    "type": "experimental",
+    "engine": "Granian",
+    "mode": "tuned",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": false
+    }
+  },
   "reitit": {
     "dir": "reitit",
     "description": "Reitit 0.9 routing on Ring and the Jetty adapter, default configuration. Routes and path parameters through reitit.ring, query parsing through ring's wrap-params on the router, JSON through clojure.data.json, gzip through Jetty's GzipHandler, json-tls on 8081.",
