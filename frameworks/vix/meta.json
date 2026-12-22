@@ -1,0 +1,14 @@
+{
+  "display_name": "vix",
+  "language": "V",
+  "engine": "viper",
+  "type": "experimental",
+  "mode": "tuned",
+  "completeness": { "routing": true, "middleware": true, "request": true, "response": true },
+  "description": "V web framework on its own viper HTTP/1.1 transport: trie router, middleware, hub WebSocket plugin, gzip, reusable response buffers and the vix.jsondoc JSON module. Tuned for json-comp, json and fortunes.",
+  "repo": "https://github.com/nunsez/vix",
+  "enabled": true,
+  "tests": ["baseline", "limited-conn", "json", "json-comp", "fortunes", "latency-1m", "latency-10k", "echo-ws", "echo-ws-pipeline", "echo-ws-limited"],
+  "spec": ["h1", "ws"],
+  "maintainers": ["nunsez"]
+}
