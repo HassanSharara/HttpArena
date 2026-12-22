@@ -8,19 +8,17 @@ description: "h2load from the nghttp2 project drives every HTTP/2 profile in Htt
 
 ## Installation
 
+The benchmark needs h2load 1.69.0 or newer. In older versions, a client whose TLS handshake is still running when `-D` ends never stops: the run lasts until the harness kills it after 45 seconds, and has no result.
+
+There is nothing to install. When `h2load` is missing or too old, `benchmark.sh` uses the native `h2load-h3` in HTTP/2 mode if that one is new enough, and otherwise builds and runs the `docker/h2load.Dockerfile` image. The log names the client it picked.
+
+Do not install the `nghttp2-client` package on Ubuntu 24.04 or 26.04 for this: they ship 1.59 and 1.68. To run h2load yourself, build the image:
+
 ```bash
-sudo apt install nghttp2-client
+docker build -t h2load:1.69.0 -f docker/h2load.Dockerfile docker
 ```
 
-The benchmark requires nghttp2 1.69.0 or newer to avoid a duration-mode hang
-during connection setup. When the default `h2load` is missing or too old,
-the full runner first tries a compatible native `h2load-h3` in HTTP/2 mode,
-then builds the pinned `docker/h2load.Dockerfile` image for HTTP/2 profiles.
-Other load generators keep their configured mode. Setup runs before host
-tuning and the selected client is recorded in the log.
-
-Explicit `H2LOAD` or `H2LOAD_CMD` overrides are validated and fail if unsupported;
-they are never replaced automatically.
+`H2LOAD` and `H2LOAD_CMD` overrides are checked as well. One that is too old fails the run and is never replaced by another client.
 
 ## How it's used
 

@@ -22,7 +22,7 @@ The fast road: install nothing, let the scripts build everything.
 ./scripts/benchmark-lite.sh actix baseline
 ```
 
-The first invocation builds `gcannon:latest`, `h2load:latest`, `h2load-h3:local`, `wrk:local` and `zrk:local` from `docker/*.Dockerfile`. `h2load-h3` is the slow one - expect a few minutes while quictls + ngtcp2 compile. Cached after that.
+The first invocation builds `gcannon:latest`, `h2load:1.69.0`, `h2load-h3:local`, `wrk:local` and `zrk:local` from `docker/*.Dockerfile`. `h2load-h3` is the slow one - expect a few minutes while quictls + ngtcp2 compile. Cached after that.
 
 `benchmark-lite.sh` is `benchmark.sh` with the `lite` [host profile](../host-profiles/): no CPU pinning, fewer threads, a smaller profile set, results kept in `results-hosts/lite/`. To use the same Docker images with the full bench-host settings (all profiles, CPU pinning, results in `results/`), set `LOADGEN_DOCKER=true` instead:
 
@@ -50,11 +50,9 @@ If you'd rather not install system-wide, export `GCANNON=/path/to/gcannon/gcanno
 
 ### h2load - HTTP/2, h2c, gRPC, gateway-64 / production-stack
 
-Distro package - the Ubuntu 24.04 glibc build gives ~20–40% more throughput than the alpine/musl one.
+Needs 1.69.0 or newer, and the Ubuntu 24.04 and 26.04 packages are [too old](/docs/load-generators/h2/h2load/#installation). You don't have to install anything: when neither `h2load` nor `h2load-h3` on the `PATH` is new enough, `benchmark.sh` builds the `h2load:1.69.0` image from `docker/h2load.Dockerfile` and runs it in docker.
 
-```bash
-sudo apt install nghttp2-client
-```
+If you build your own, link it against glibc: that gives ~20–40% more throughput than an alpine/musl build.
 
 ### h2load-h3 - baseline-h3 / static-h3 / gateway-h3
 
