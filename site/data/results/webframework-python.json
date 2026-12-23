@@ -3,7 +3,7 @@
   "results": {
     "latency-10k-1024": {
       "framework": "WebFramework Python",
-      "language": "Pyton",
+      "language": "Python",
       "rps": 9980,
       "avg_latency": "1856.3us",
       "p99_latency": "9700.0us",
@@ -27,7 +27,7 @@
     },
     "latency-1m-1024": {
       "framework": "WebFramework Python",
-      "language": "Pyton",
+      "language": "Python",
       "rps": 23556,
       "avg_latency": "9286569.0us",
       "p99_latency": "18440192.0us",

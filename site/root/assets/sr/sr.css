@@ -2359,3 +2359,53 @@ html[data-theme="dark"] .tv-experimental{--tc:#e8b066; --tf:rgba(217,142,43,.28)
   .tv-page .tv-b{flex:1 1 0; justify-content:center; padding:.5rem .3rem}
 }
 @media (prefers-reduced-motion:reduce){ .tv-page .tv-meter i{transition:none} }
+
+/* language pages: the ranking is the board's rack drawn as a table (service number, name
+   plate, display, a bay per protocol), the languages next to each other are meters */
+.doc-body .rackt{border:0; border-radius:5px; background:var(--rack-in); box-shadow:var(--rack-shadow); border-left:12px solid var(--rack-in); border-right:12px solid var(--rack-in)}
+.rackt caption{padding:.55rem 1rem; background:var(--post); border-radius:5px 5px 0 0; font:600 .74rem/1.2 var(--label); letter-spacing:.12em; text-transform:uppercase; text-align:left; color:var(--silk)}
+.doc-body .rackt th{background:var(--patch); border-bottom:2px solid var(--edge-lo); padding:.5rem .4rem; white-space:nowrap}
+.doc-body .rackt td{background:var(--face); border-top:1px solid var(--edge-hi); border-bottom:1px solid var(--edge-lo); padding:.5rem .25rem; vertical-align:middle}
+.doc-body .rackt tr:hover td{background:var(--face-h)}
+.rackt .en{width:46%}
+.rackt .no{width:38px; text-align:center}
+.rackt td.no span{display:inline-flex; align-items:center; justify-content:center; width:26px; height:30px; border-radius:2px; font:600 .84rem/1 var(--mono); color:var(--silk)}
+.rackt td.no .r1{background:linear-gradient(135deg,#f9e08a,#d9a521 55%,#f3d36b); color:#201603}
+.rackt td.no .r2{background:linear-gradient(135deg,#f1f4f7,#aab3bd 55%,#e3e8ed); color:#1a1f24}
+.rackt td.no .r3{background:linear-gradient(135deg,#f0bf95,#b9713a 55%,#e3a878); color:#241003}
+.doc-body .rackt tr.tuned td:first-child{background:var(--hazard) left/5px 100% no-repeat, var(--face)}
+.rackt .en>a{font:700 1.02rem/1.2 var(--label); letter-spacing:.02em; color:var(--accent); text-decoration:none}
+.rackt .en>a:hover{text-decoration:underline}
+.doc-body .abt{display:block; color:var(--text-2); font-size:.78rem; line-height:1.4}
+.rackt .out{display:flex; gap:.8rem; font-size:.74rem; line-height:1.5}
+.doc-body .rackt .out a{color:var(--muted); font-weight:400}
+.doc-body .rackt .out a:hover{color:var(--accent)}
+.rackt th.ov,.rackt th.by,.rackt th.wr{text-align:right}
+.rackt .ov{width:88px}
+.led7{position:relative; display:flex; align-items:center; justify-content:flex-end; height:34px; padding:0 9px; background:var(--lcd-bg); border-radius:2px; box-shadow:inset 0 1px 3px rgba(0,0,0,.55), 0 1px 0 var(--edge-hi)}
+.doc-body .led7 b{font:700 1.16rem/1 var(--seg); color:var(--lcd-fg); text-shadow:0 0 9px var(--lcd-glow)}
+.led7 i{position:absolute; left:0; bottom:0; height:2px; background:var(--lcd-fg); opacity:.75}
+.rackt .by{width:62px}
+.doc-body .rackt .by a,.rackt .nil{position:relative; display:flex; align-items:center; justify-content:flex-end; height:34px; padding:0 7px; background:var(--bay); border:1px solid var(--bay-line); border-radius:2px; font:600 .84rem/1 var(--mono); color:var(--text); text-decoration:none}
+.doc-body .rackt .by a:hover{border-color:var(--accent); color:var(--accent)}
+.rackt .by i{position:absolute; left:0; bottom:0; height:3px; background:var(--bar)}
+.rackt .nil{background:transparent; border-style:dotted; color:var(--muted); justify-content:center}
+.doc-body .rackt .wr{width:84px; padding-right:.7rem; text-align:right; white-space:nowrap}
+.rackt .wr a{font:600 .84rem/1 var(--mono)}
+.rackt .wr small{font-size:.72rem; font-weight:400}
+.spt td{vertical-align:middle}
+.spt .sp{white-space:nowrap}
+.spt .sp b{display:inline-block; min-width:2.2rem; margin-left:.55rem; font:600 .86rem var(--mono)}
+.spd{display:inline-block; vertical-align:middle; width:min(9rem, 24vw); height:10px; background:var(--bay); border:1px solid var(--bay-line); overflow:hidden}
+.spd i{display:block; height:100%; min-width:2px; background:var(--bar)}
+.spt tr.me td{background:var(--panel-2)}
+.spt tr.me .spd i{background:var(--led-g)}
+.doc-body .acts{display:flex; flex-wrap:wrap; gap:.6rem; margin:1.1rem 0}
+.doc-body a.btn{padding:.55rem .95rem; border:1px solid var(--edge-lo); border-radius:3px; background:var(--face); font:600 .84rem/1.2 var(--label); letter-spacing:.05em; text-transform:uppercase; text-decoration:none}
+.doc-body a.btn:hover{background:var(--face-h); border-color:var(--accent)}
+.doc-body .note{color:var(--muted); font-size:.82rem}
+.doc-body .langs{display:flex; flex-wrap:wrap; gap:.35rem 1rem}
+@media (max-width:640px){
+  .rackt .en{width:auto; min-width:150px}
+  .rackt .abt{display:none}
+}
