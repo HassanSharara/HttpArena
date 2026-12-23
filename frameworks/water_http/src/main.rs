@@ -417,6 +417,9 @@ WaterController! {
             ).await;
         }
 
+
+        GET=> "static/{path}" => serv(context) [super::serve_files]
+
     }
 }
 
@@ -453,6 +456,13 @@ fn reorder_arrays(value: &mut Value, k: usize) {
 
 functions_builder!{
 
+
+
+
+    async fn serve_files(context)(path){
+        let full_path = format!("/static/data/{}",path);
+         water_http::response!(context file -> &full_path);
+    }
 
 
     async fn handle_json_round(context) {
