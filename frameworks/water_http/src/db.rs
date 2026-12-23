@@ -214,7 +214,8 @@ impl DbConnectionPool {
     pub fn get_connection(&self) -> &Rc<PgConnection> {
         let n = self.next.get().wrapping_add(1);
         self.next.set(n);
-        &self.connections[n % self.connections.len()]
+       let connection =  &self.connections[n % self.connections.len()];
+        connection
     }
 
     /// Opens `size` connections, each retried up to 5 times. Connections that

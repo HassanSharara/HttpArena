@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-water_http = {path="/Users/hassansharara/work/projects/rust/h_crates/water/water_http", version = "4.0.10", features = ["thread_shared_struct","support_tls"]}
-#water_http = {git = "https://github.com/HassanSharara/water_http",rev = "6664293" ,version = "4.0.10", features = ["thread_shared_struct","support_tls"]}
+#water_http = {path="/Users/hassansharara/work/projects/rust/h_crates/water/water_http", version = "4.0.10", features = ["thread_shared_struct","support_tls"]}
+water_http = {git = "https://github.com/HassanSharara/water_http",rev = "81b86c4" ,version = "4.0.10", features = ["thread_shared_struct","support_tls"]}
 tokio = { version = "1.54.2", features = ["full"] }
 water_buffer = {version = "1.2.10",features = ["bytes","unsafe_clone"]}
 yarte = { version = "0.15.7" ,features = ["bytes-buf", "json"] }

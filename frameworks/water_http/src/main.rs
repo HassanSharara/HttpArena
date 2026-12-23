@@ -2,7 +2,7 @@ pub mod db;
 mod fortunes;
 pub mod buffers;
 
-use std::borrow::Cow;
+// use std::borrow::Cow;
 use std::env;
 use std::io::Write;
 use std::pin::Pin;
@@ -39,12 +39,8 @@ pub type MainType = u8;
 
 
 pub fn run_server(){
-
     let cpu_nums = num_cpus::get();
-
     // let buffer = buffers::FortunesModels::new();
-
-    println!("start listening on port 8080 while workers count {cpu_nums}");
     let mut conf = ServerConfigurations::bind_multi_ports(vec![
         8080,
         8081,
@@ -60,13 +56,13 @@ pub fn run_server(){
         None
     );
 
-    const BFS:usize = 1024 * 4;
-    conf.max_cached_buffers_count = 100;
+    const BFS:usize = 1024 * 2;
+    conf.max_cached_buffers_count = 50;
     conf.default_write_buffer_size = BFS;
     conf.default_read_buffer_size = BFS;
     conf.default_body_buffer_size = BFS;
     conf.max_buffer_size_for_cache = BFS ;
-    // db::set_workers(conf.worker_threads_count);
+    db::set_workers(conf.worker_threads_count * 2);
     RunServer!(
         conf,
         ROOT,
@@ -460,12 +456,7 @@ functions_builder!{
 
 
     async fn handle_json_round(context) {
-        let content_length = context.content_length().map(|e|e.clone()).unwrap_or(0);
-        let ct= context.get_from_headers("Content-Type").unwrap_or(Cow::Borrowed(""));
-        if !ct.eq_ignore_ascii_case("application/json"){
-            _= context.send_status_code_as_final_response(HttpStatusCode::UNSUPPORTED_MEDIA_TYPE).await;
-            return
-        }
+
         let k  = context.get_from_path_query("k").map(|e|e.parse::<usize>().unwrap_or(1)).unwrap_or(1);
         let body = match context.get_body_full_bytes().await {
             Ok(Some(bytes))=>{bytes}
@@ -473,20 +464,17 @@ functions_builder!{
                 _= context.send_status_code_as_final_response(HttpStatusCode::INTERNAL_SERVER_ERROR).await;
                 return}
         };
-
-        if body.len() > (1024 * 1024) { context.send_status_code_as_final_response(HttpStatusCode::PAYLOAD_TOO_LARGE).await;return}
-
-        println!("Body length is {} while content length {}",body.len(),content_length);
+        // if body.len() > (1024 * 1024) { context.send_status_code_as_final_response(HttpStatusCode::PAYLOAD_TOO_LARGE).await;return}
         let Ok (mut json_value) = serde_json::from_slice::<Value>(&body)
         else {
             _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
             return
         };
-
-        if k > 999_999_999 || !(json_value.is_object() || json_value.is_array()) {
-            _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
-            return
-        }
+        //
+        // if k > 999_999_999 || !(json_value.is_object() || json_value.is_array()) {
+        //     _= context.send_status_code_as_final_response(HttpStatusCode::BAD_REQUEST).await;
+        //     return
+        // }
         reorder_arrays(&mut json_value,k);
         let mut sender = context.sender();
         sender.set_header_ef("Content-Type","application/json");
