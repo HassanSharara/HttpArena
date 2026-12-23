@@ -461,6 +461,10 @@ functions_builder!{
 
     async fn serve_files(context)(path){
         let full_path = format!("/static/data/{}",path);
+        let another_path = format!("/static/{path}");
+        let is_file = tokio::fs::try_exists(&full_path).await;
+        let ex = tokio::fs::try_exists(&another_path).await;
+        println!("{full_path} {:?} {another_path} {:?}",is_file,ex);
          water_http::response!(context file -> &full_path);
     }
 
