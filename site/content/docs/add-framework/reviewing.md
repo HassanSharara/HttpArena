@@ -55,7 +55,7 @@ A finding is one of these:
 - **Bug**: breaks no rule, but costs the entry its own numbers - a listener on one thread, a pool too small. A bug does not block a merge.
 - **Note**: anything else worth saying. Notes never block a merge.
 
-A problem that is already on `main` and that the pull request neither adds nor touches is reported as a follow-up, and does not hold the pull request back. When a rule's text leaves a case open, the review says so rather than deciding it: the rule is changed first, and the entries follow.
+A problem that is already on `main` and that the pull request neither adds nor touches is reported as a **follow-up**, marked after its kind (`Violation, follow-up`), and does not hold the pull request back. When a rule's text leaves a case open, the review says so rather than deciding it: the rule is changed first, and the entries follow.
 
 The pull request's commands run on any comment that contains one, and the benchmark command is found anywhere in a comment - inside the gRPC path `benchmark.BenchmarkService/GetSum` or the database URL too, when they are written with the slash in front. A review that mentions a benchmark run describes it in words and never writes the command, and quotes those two without their leading slash.
 
@@ -75,4 +75,4 @@ The server reads the rules from these pages as they were last published, so what
 | `entry_rules` | Once per entry | The checklist: given the entry's `meta.json`, the problems in the file, what else to check, a line for every rule that binds the entry under its page's link, its line of each profile's box, and a verdict template |
 | `rule` | To settle or cite a check | One rule in full, by the id or link the checklist gives it, a whole page, a profile's box, or a section of a profile's pages |
 | `profile` | Only for a contract in doubt, or code the pull request changes | One profile's rules by type and mode, its contract, and the names of its validation checks |
-| `search_rules` | For a pattern no rule of the checklist covers | A line for each rule, box line and profile section that holds every word, the rules that bind first |
+| `search_rules` | For a pattern no rule of the checklist covers | A line for each rule, box line and profile section that holds every word, the rules that bind first; where none does, those that hold most of the words |

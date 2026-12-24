@@ -40,7 +40,7 @@
     <dependency>
       <groupId>io.github.wycst</groupId>
       <artifactId>wast</artifactId>
-      <version>0.0.30</version>
+      <version>0.0.31-SNAPSHOT</version>
     </dependency>
     <!-- async-db / fortunes profiles: pooled Postgres connections to the sidecar. -->
     <dependency>

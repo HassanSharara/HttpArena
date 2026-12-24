@@ -4,25 +4,18 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 159,
-      "total": 159,
-      "warnings": 13,
+      "version": "d91311d",
+      "passed": 170,
+      "total": 170,
+      "warnings": 8,
       "failed": []
     },
     "h2": {
       "tool": "h2spec",
       "version": "2.6.0",
-      "passed": 145,
+      "passed": 146,
       "total": 146,
-      "failed": [
-        {
-          "id": "http2/3.5/2",
-          "test": "Sends invalid connection preface",
-          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "Error: unexpected EOF"
-        }
-      ],
+      "failed": [],
       "listeners": {
         "tls": {
           "passed": 146,
@@ -30,16 +23,9 @@
           "failed": []
         },
         "h2c": {
-          "passed": 145,
+          "passed": 146,
           "total": 146,
-          "failed": [
-            {
-              "id": "http2/3.5/2",
-              "test": "Sends invalid connection preface",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "Error: unexpected EOF"
-            }
-          ]
+          "failed": []
         }
       }
     },

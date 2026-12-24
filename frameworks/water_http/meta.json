@@ -23,7 +23,12 @@
     "limited-conn",
     "uneven-con",
     "async-db",
-    "fortunes"
+    "fortunes",
+    "json-comp",
+    "json",
+    "json-tls",
+    "8gbit",
+    "static-tls"
   ],
   "maintainers": [
     "HassanSharara"

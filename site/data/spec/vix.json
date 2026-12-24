@@ -1,0 +1,201 @@
+{
+  "framework": "vix",
+  "dir": "vix",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 153,
+      "total": 170,
+      "warnings": 40,
+      "failed": [
+        {
+          "id": "RFC9112-7.1-MISSING-HOST",
+          "test": "Request without Host header must be rejected with 400",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "RFC9110-5.4-DUPLICATE-HOST",
+          "test": "Duplicate Host headers with different values must be rejected",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-DUPLICATE-HOST-SAME",
+          "test": "Duplicate Host headers with identical values must be rejected",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-USERINFO",
+          "test": "Host header with userinfo (user@host) must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-PATH",
+          "test": "Host header with path component must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-EMPTY-ABSOLUTE-FORM",
+          "test": "Empty Host with an absolute-form target \u2014 the authority comes from the target, and Host must be ignored",
+          "expected": "2xx (pass), 400 or close (warn)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-NUL-IN-VALUE-ECHO",
+          "test": "NUL in a field value must be rejected or replaced with SP before further processing (checked via /echo)",
+          "expected": "400 or close (pass), replaced with SP (warn), NUL passed through (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a75.5",
+          "level": "Must",
+          "note": "Accepted; the application saw X-Nul = \"a\\0b\""
+        },
+        {
+          "id": "COMP-BARE-CR-IN-VALUE-ECHO",
+          "test": "Bare CR in a field value must be treated as invalid or replaced with SP (checked via /echo)",
+          "expected": "400 or close (pass), replaced with SP (warn), CR passed through (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must",
+          "note": "Accepted; the application saw X-Cr = \"a\\rb\""
+        },
+        {
+          "id": "COMP-EXPECT-100-NO-WAIT",
+          "test": "With Expect: 100-continue, the server must answer (100 or a final status) without waiting for the body",
+          "expected": "100 Continue or a final status before the body is sent",
+          "got": "no response, timed out",
+          "rfc": "RFC 9110 \u00a710.1.1",
+          "level": "Must",
+          "note": "No response while the body was withheld \u2014 server waited for the content"
+        },
+        {
+          "id": "SMUG-BARE-CR-HEADER-VALUE",
+          "test": "Bare CR in header value must be rejected or replaced with SP",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-NULL",
+          "test": "NUL byte appended to 'chunked' in TE value \u2014 C-string truncation attack",
+          "expected": "400 or close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-MULTIPLE-HOST-COMMA",
+          "test": "Host header with comma-separated values must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a77.2",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-NUL-IN-URL",
+          "test": "NUL byte in URL should be rejected",
+          "expected": "400 or close (pass), 505 (warn); 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-NON-ASCII-URL",
+          "test": "Non-ASCII bytes (UTF-8 \u00e9) in URL must be rejected",
+          "expected": "400 or close; 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-NUL-IN-HEADER-VALUE",
+          "test": "NUL byte in header value should be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-CHUNK-SIZE-OVERFLOW",
+          "test": "Chunk size with integer overflow must be rejected",
+          "expected": "400 or close or waiting",
+          "got": "413, connection closed",
+          "level": "Must"
+        }
+      ]
+    },
+    "ws": {
+      "tool": "autobahn-testsuite",
+      "version": "25.10.1",
+      "passed": 237,
+      "total": 244,
+      "non_strict": 2,
+      "failed": [
+        {
+          "id": "1.1.6",
+          "test": "Send text message message with payload of length 65535.",
+          "expected": "Receive echo'ed text message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The connection was failed by the wrong endpoint"
+        },
+        {
+          "id": "1.1.7",
+          "test": "Send text message message with payload of length 65536.",
+          "expected": "Receive echo'ed text message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The connection was failed by the wrong endpoint"
+        },
+        {
+          "id": "1.1.8",
+          "test": "Send text message message with payload of length 65536. Sent out data in chops of 997 octets.",
+          "expected": "Receive echo'ed text message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The connection was failed by the wrong endpoint"
+        },
+        {
+          "id": "1.2.6",
+          "test": "Send binary message message with payload of length 65535.",
+          "expected": "Receive echo'ed binary message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The connection was failed by the wrong endpoint"
+        },
+        {
+          "id": "1.2.7",
+          "test": "Send binary message message with payload of length 65536.",
+          "expected": "Receive echo'ed binary message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The connection was failed by the wrong endpoint"
+        },
+        {
+          "id": "1.2.8",
+          "test": "Send binary message message with payload of length 65536. Sent out data in chops of 997 octets.",
+          "expected": "Receive echo'ed binary message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The connection was failed by the wrong endpoint"
+        },
+        {
+          "id": "10.1.1",
+          "test": "Send text message with payload of length 65536 auto-fragmented with <b>autoFragmentSize = 1300</b>.",
+          "expected": "Receive echo'ed text message (with payload as sent and transmitted frame counts as expected). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The connection was failed by the wrong endpoint"
+        }
+      ]
+    }
+  }
+}

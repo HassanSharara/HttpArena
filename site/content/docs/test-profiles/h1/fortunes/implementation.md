@@ -90,12 +90,12 @@ Validation does not enforce byte-for-byte equality - it checks features (Content
 
 **Standard** entries should look like idiomatic templated HTML in the framework - a `.cshtml` Razor page, a Jinja2 template loaded via `flask.render_template`, an ERB view in Sinatra, a `templ` component in Go, etc. The template lives in its own file and is composed (or compiled) by the engine. Auto-escaping is on; user content goes through `@variable` / `{{ variable }}` syntax that escapes by default. A framework without a template engine uses a published one for its language; an entry writes its own only where none works with the framework.
 
-**Tuned** entries are free to skip the engine entirely - emit HTML via `StringBuilder.Append`, `bytes.Buffer.WriteString`, manual `<<` concatenation, custom byte-slice writers. This mirrors what many TechEmpower Fortunes entries do to chase peak throughput. The handler must still:
-- Query the DB per request (no pre-rendered response cache).
-- Append the runtime row (the page must vary per request relative to a hypothetical cache that snapshots only the DB rows).
-- HTML-escape user content correctly. A custom emitter must implement escaping for `<`, `>`, `&`, `"`, `'` at minimum.
+**Tuned** entries render the same template through the same engine. What they may tune is configuration: the template caching or precompilation the engine offers, the driver's pools and options, and the framework's settings.
 
-The Standard/Tuned distinction is recorded in `meta.json.mode` and shown on the leaderboard so users can compare "what the framework's template engine does" against "what the framework's hand-tuned hot path does."
+HTML put together in code - `StringBuilder.Append`, `bytes.Buffer.WriteString`, `<<` concatenation, byte-slice writers - is for **Engine** entries, whose rendering is free. Their handler still:
+- Queries the DB per request (no pre-rendered response cache).
+- Appends the runtime row and sorts.
+- HTML-escapes user content: `<`, `>`, `&`, `"` and `'` at minimum.
 
 ## Why it is ranked on the Database board
 

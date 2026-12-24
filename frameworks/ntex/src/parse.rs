@@ -65,7 +65,7 @@ async fn other(req: HttpRequest, body: Bytes) -> HttpResponse {
     });
     HttpResponse::Ok()
         .content_type("text/plain")
-        .body(parts.to_string())
+        .body(crate::int_body(parts))
 }
 
 #[cfg(test)]

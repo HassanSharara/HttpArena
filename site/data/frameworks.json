@@ -330,7 +330,7 @@
   },
   "bootgly": {
     "dir": "bootgly",
-    "description": "Bootgly is a dependency-free PHP 8.4+ framework with its own non-blocking HTTP server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
+    "description": "Bootgly is a dependency-free PHP 8.5+ framework with its own non-blocking HTTP server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
     "repo": "https://github.com/bootgly/bootgly",
     "type": "emerging",
     "engine": "Bootgly HTTP Server CLI",
@@ -473,7 +473,7 @@
   },
   "cinatra": {
     "dir": "cinatra",
-    "description": "cinatra C++20 coroutine HTTP server with one event loop per available CPU and native SO_REUSEPORT acceptors. Buffered JSON through iguana, gzip compression, and native HTTP/1.1 TLS and WebSocket listeners.",
+    "description": "cinatra C++20 coroutine HTTP server with one event loop per available CPU and native SO_REUSEPORT acceptors. Dynamic and typed JSON through iguana, gzip compression, and native HTTP/1.1 TLS and WebSocket listeners.",
     "repo": "https://github.com/qicosmos/cinatra",
     "type": "flagship",
     "engine": "Asio / async_simple",
@@ -623,7 +623,7 @@
     "mode": "standard",
     "completeness": {
       "routing": true,
-      "middleware": false,
+      "middleware": true,
       "request": true,
       "response": true
     }
@@ -1213,7 +1213,7 @@
     "description": "Hanami 2.3 actions and router on Puma, one worker per core. Routing and params through the Hanami API, JSON generated per request, gzip through Rack::Deflater.",
     "repo": "https://github.com/hanami/hanami",
     "type": "flagship",
-    "engine": "Puma",
+    "engine": "Falcon",
     "mode": "standard",
     "completeness": {
       "routing": true,
@@ -1923,6 +1923,13 @@
       "response": true
     }
   },
+  "muro-http-cobol": {
+    "dir": "muro-http-cobol",
+    "description": "HTCPCP coffee pot whose RFC 2324 decisions are a Muro book emitted to COBOL. GnuCOBOL 3.2 listens on 0.0.0.0:8080 with one process per CPU, SO_REUSEPORT, and a poll loop. Each response is computed from that request.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "muro-http": {
     "dir": "muro-http",
     "description": "HTTP/1.1 and HTTP/2 library written in muro: checked books decide request framing, admission, keep-alive, HPACK and HTTP/2 flow control, and a C host owns the sockets and calls one handler per request. The endpoint handlers are in src/ in this folder, copied from the library's arena, JSON and static examples: the handler registers every route on the library's router (path parameters, a catch-all for /static) and reads path and query values through the request accessors and POST bodies through the request body accessors. Static files come from the static handler in src/ (a cache that follows the directory, with .br and .gz siblings), JSON responses are gzip-compressed with libdeflate, and TLS goes through OpenSSL: HTTP/1.1 on :8081, h2 on :8443, plus cleartext HTTP/1.1 and h2c on :8080 and h2c-only on :8082. One worker process per CPU on every listener (the library's default is one).",
@@ -1933,11 +1940,25 @@
   },
   "naati": {
     "dir": "naati",
-    "description": "naati v0.1.8: a faster, more secure drop-in replacement for NGINX running existing nginx.conf configurations directly, with a memory-safe core, HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3 (OpenSSL + kTLS), gRPC, WebSocket, and built-in brotli_static and gzip_static. Built with Clang two-stage PGO and ThinLTO alongside a compiled-in HttpArena handler module for /baseline11, /baseline2, /pipeline, /json/{count}, /echo, /delay/{ms}, /ws, /spec, and unary gRPC (/benchmark.BenchmarkService/GetSum); /static/* is served by naati's native static-file handler. Listeners: HTTP/1.1 + h2c + WS on :8080, HTTP/1.1 TLS on :8081, h2c on :8082, HTTP/2 + HTTP/3 on :8443, and live-reloading TLS on :9000.",
+    "description": "naati v0.1.14 (NGINX-compatible server in Goose) with a compiled-in handler module and native static file serving. Built with AWS-LC, zlib-ng, libdeflate, and Clang PGO + ThinLTO. HTTP/1.1, h2c, and WebSocket on :8080, HTTP/1.1 TLS on :8081, h2c on :8082, HTTP/2 and HTTP/3 on :8443, and live-reloading TLS on :9000.",
     "repo": "https://github.com/malotho/naati",
     "type": "infrastructure",
     "engine": "naati",
     "website": "https://malotho.github.io/naati/"
+  },
+  "necronomicon": {
+    "dir": "necronomicon",
+    "description": "Necronomicon, an HTTP/1.1 server framework in COBOL (GnuCOBOL 3.2). One worker process per CPU, each with its own SO_REUSEPORT listener and epoll loop; a one-pass HTTP/1.1 parser (keep-alive, pipelining, chunked bodies, 100-continue); routes with {path} and ?query parameters bound before the handler runs; handlers that answer later through a timer heap; gzip middleware (libdeflate); TLS through OpenSSL; a JSON document model with its own parser and writer. Every system call is CALLed from COBOL into the C library.",
+    "repo": "https://github.com/MDA2AV/Necronomicon",
+    "type": "experimental",
+    "engine": "",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "nestjs": {
     "dir": "nestjs",
@@ -2251,7 +2272,7 @@
   },
   "plod": {
     "dir": "plod",
-    "description": "Plod: a REST framework for Goose, a memory-safe systems language with no heap allocator or garbage collector, with routes, scopes, middleware, and extractors in the manner of Actix, over goose-http's io_uring loop, one worker per CPU. JSON is serialized per request with plod::format_fields, through Goose's standard json writer, and compressed through plod::compressed at default levels; static files come through plod::cached_files, from a per-worker memory cache checked against the disk, with their .br and .gz siblings; /async-db runs on goose-postgres's async pool, /fortunes renders its page through goose-template, a Handlebars engine in Goose that escapes HTML by default, and production-stack's cache-aside is in process. HTTP/3 is goose-http's own QUIC, written in Goose over goose-tls's handshake and libcrypto's packet protection, with QPACK's static table, on UDP 8443 beside h2. The gateway profiles put stock nginx in front of it, with nginx's own HTTP/3 for gateway-h3.",
+    "description": "Plod: a REST framework for Goose, a memory-safe systems language with no heap allocator or garbage collector, with routes, scopes, middleware, and extractors in the manner of Actix, over goose-http's io_uring loop, one worker per CPU. JSON is serialized per request with plod::format_fields, through Goose's standard json writer, and compressed through plod::compressed at default levels; static files come through plod::cached_files, from a memory cache the workers share, checked against the disk, with their .br and .gz siblings; /async-db runs on goose-postgres's async pool, /fortunes renders its page through goose-template, a Handlebars engine in Goose that escapes HTML by default, and production-stack's cache-aside is in process. HTTP/3 is goose-http's own QUIC, written in Goose over goose-tls's handshake and libcrypto's packet protection, with QPACK's static table, on UDP 8443 beside h2. The gateway profiles put stock nginx in front of it, with nginx's own HTTP/3 for gateway-h3.",
     "repo": "https://github.com/kaitk/plod",
     "type": "experimental",
     "engine": "goose-http",
@@ -2405,7 +2426,7 @@
     "description": "Ruby on Rails (API mode) on Puma, multi-worker with one worker per CPU core.",
     "repo": "https://github.com/rails/rails",
     "type": "flagship",
-    "engine": "puma",
+    "engine": "falcon",
     "mode": "standard",
     "completeness": {
       "routing": true,
@@ -2442,6 +2463,20 @@
       "middleware": true,
       "request": true,
       "response": true
+    }
+  },
+  "rapis": {
+    "dir": "rapis",
+    "description": "Rapis is an async Python framework on Granian's RSGI interface. It binds typed handler parameters and serializes JSON with msgspec.",
+    "repo": "https://github.com/sheptalo/rapis",
+    "type": "experimental",
+    "engine": "Granian",
+    "mode": "tuned",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": false
     }
   },
   "reitit": {
@@ -2564,7 +2599,7 @@
     "description": "Roda routing tree web toolkit",
     "repo": "https://github.com/jeremyevans/roda",
     "type": "flagship",
-    "engine": "puma",
+    "engine": "falcon",
     "mode": "standard",
     "completeness": {
       "routing": true,
@@ -2720,7 +2755,7 @@
     "description": "Sinatra DSL web framework on Puma, multi-threaded with one worker per CPU core.",
     "repo": "https://github.com/sinatra/sinatra",
     "type": "flagship",
-    "engine": "puma",
+    "engine": "falcon",
     "mode": "standard",
     "completeness": {
       "routing": true,
@@ -3292,6 +3327,14 @@
       "response": true
     }
   },
+  "velvet": {
+    "dir": "velvet",
+    "description": "Bare-metal formally proved Velvet (.vlv) HTTP/1.1 + pure-Velvet .secret TLS 1.3 kTLS engine on Linux io_uring (COOP_TASKRUN|SINGLE_ISSUER|DEFER_TASKRUN|NO_SQARRAY, sparse direct fixed files up to 1.57M slots, registered ring fd, IOU_PBUF_RING_MMAP multishot RECV, 1-SQE/0-CQE client-EOF close, per-slot IORING_OP_TIMEOUT, 6 B/conn CON-1M state, plus pure-Velvet constant-time X25519 + RSA-2048-PSS CRT + AES-128-GCM TLS 1.3 handshake with Linux kTLS offload and zero-copy POST /echo prepend). Compiles to an ~89 KB static zero-libc, zero-OpenSSL x86_64 ELF64 binary on scratch.",
+    "repo": "https://github.com/velvet-lang/velvet-releases",
+    "type": "engine",
+    "engine": "io_uring",
+    "website": "https://velvetcuriosity.com"
+  },
   "vertx-graalvm": {
     "dir": "vertx-graalvm",
     "description": "The vertx entry on Oracle GraalVM 25 in JIT mode: the same code and JVM flags, run on HotSpot with the Graal compiler (libgraal, the distribution default) in place of C2. Eclipse Vert.x 5 with vertx-web on Netty's epoll transport, one Vert.x instance with its own SO_REUSEPORT listener per core. Routing and query/path params through the Router API, JsonObject serialization, gzip through the server compression option, TLS through BoringSSL (netty-tcnative).",
@@ -3334,6 +3377,13 @@
       "response": true
     }
   },
+  "viltrum-engine": {
+    "dir": "viltrum-engine",
+    "description": "viltrum, the V HTTP framework, with its own TLS 1.3 and its own Postgres client: the same code as the viltrum framework entry, built on the engine's own stacks where the framework rules ask for published libraries. One SO_REUSEPORT epoll worker per CPU, pipelined responses batched into one write, no allocation per request inside the framework (CI-enforced). TLS 1.3 on the same workers with TlsOptions.own_stack: viltrum's own handshake (X25519, RSA-PSS) and AES-GCM record layer serve the sessions they can, mbedtls 3.6 the rest (other suites, TLS 1.2), whose TLS 1.3 records go to the kernel (kTLS). HTTP/2 with its own HPACK and flow control, HTTP/3 on its own QUIC and QPACK, WebSocket, gRPC unary with its compile-time protobuf codec, all through the same router and Ctx. async-db and fortunes go through viltrum's own Postgres client (wire protocol v3, SCRAM-SHA-256, App.postgres and Ctx.db_query): each worker keeps a few connections and pipelines prepared statements on them, and the request waits deferred until its result resumes it on the same worker; fortunes renders with viltrum's template engine. Default configuration otherwise.",
+    "repo": "https://github.com/Tuntii/viltrum",
+    "type": "engine",
+    "engine": "viltrum"
+  },
   "viltrum": {
     "dir": "viltrum",
     "description": "HTTP framework for V with its own engine: one SO_REUSEPORT epoll worker per CPU, pipelined responses batched into one write, and no allocation per request inside the framework (CI-enforced). Router with :params, middleware chain (c.next()), compile-time JSON encoder, a strict JSON parser into a flat per-worker document (Ctx.body_json) for bodies of unknown shape, gzip middleware on its own DEFLATE encoder, static files with ETag, ranges and precompressed .br/.gz copies. TLS 1.3 on the same workers: the common handshake (X25519, RSA-PSS) and the AES-GCM records on its own code, the rest on mbedtls, the TLS library V ships; certificates reloaded when the files change. HTTP/2 on the same workers and through the same router and Ctx: over TLS by ALPN and cleartext with prior knowledge, its own HPACK, flow control and RFC 9113 limits. HTTP/3 on its own QUIC (RFC 9000/9001/9002) and QPACK, over UDP on the same workers, port and router, with recvmmsg/sendmmsg and UDP GSO. WebSocket (RFC 6455) on the same workers, messages handed over as views into the read buffer. A quiet connection holds no buffers (they are lent per event). Request framing is smuggling-hardened (Content-Length and chunked) and fuzzed in CI. async-db and fortunes go through viltrum's own Postgres client (wire protocol v3, SCRAM-SHA-256): each worker keeps a few server connections and pipelines prepared statements on them, and the request waits deferred until its result resumes it on the same worker; fortunes renders with viltrum's own template engine (Mustache syntax, escaped by default, no allocation per page). gRPC unary through the same router over HTTP/2: messages are V structs, encoded and decoded at compile time by viltrum's protobuf codec (Ctx.grpc_read, Ctx.grpc_reply), and grpc-status goes out as a trailer field. Default configuration.",
@@ -3354,6 +3404,20 @@
     "repo": "https://code.vinyl-cache.org/vinyl-cache/vinyl-cache",
     "type": "infrastructure",
     "engine": "vinyld"
+  },
+  "vix": {
+    "dir": "vix",
+    "description": "V web framework on its own viper HTTP/1.1 transport: trie router, middleware, hub WebSocket plugin, gzip, reusable response buffers and the vix.jsondoc JSON module. Tuned for json-comp, json and fortunes.",
+    "repo": "https://github.com/nunsez/vix",
+    "type": "experimental",
+    "engine": "viper",
+    "mode": "tuned",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "warp": {
     "dir": "warp",

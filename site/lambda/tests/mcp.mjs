@@ -9,15 +9,18 @@ let failed = 0;
 let id = 0;
 
 // what the biggest answers may weigh, in bytes, with room for the docs to grow: an agent pays for every
-// word (docs/decisions.md). The two were 51 KB and 16 KB when the tools printed whole pages.
-const BUDGET_CHECKLIST = 20_000;
+// word (docs/decisions.md). The checklist was 51 KB and the profile 16 KB when the tools printed whole
+// pages. A tuned entry gets two lines on a profile, Standard's for its code and Tuned's for its settings.
+const BUDGET_CHECKLIST = 22_000;
+const BUDGET_CHECKLIST_TUNED = 33_000;
 const BUDGET_PROFILE = 10_000;
 
 async function rpc(method, params) {
     const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params })
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+        signal: AbortSignal.timeout(20_000)
     });
 
     const text = await response.text();
@@ -46,6 +49,9 @@ async function check(name, run) {
 }
 
 const has = (text, ...parts) => parts.filter((p) => !text.includes(p)).map((p) => `no "${p}"`).join(", ") || null;
+
+// the rule ids a checklist prints, each once
+const idsOf = (text) => [...new Set([...text.matchAll(/`([a-z0-9-]+#[a-z0-9-]+)`/g)].map((m) => m[1]))];
 
 const hasNot = (text, ...parts) => parts.filter((p) => text.includes(p)).map((p) => `"${p}" in it`).join(", ") || null;
 
@@ -86,11 +92,23 @@ await check("entry_rules is a checklist: each page's link once, a line per rule,
     const { error, text } = await call("entry_rules", { meta });
     if (error) return error;
     const allEntries = "### Every Entry (every entry): https://http-arena.com/docs/add-framework/implementation-rules/all-entries/\n";
-    return has(text, `(rules of commit ${book.commit.slice(0, 12)})`, allEntries, "- #build-from-pinned-sources: ", "- #use-framework-level-apis: ",
-               "- #completeness: ", "### Standard (framework entries; a tuned entry's code too): ", `- \`json-tls\`: ${line("json-tls", "standard")}\n`,
-               "`completeness` is missing", "## Verdict", "Verdict: approve | changes | reclassify", "[Violation|Reclassify|Bug|Note] <rule-id> <file:line>")
+    return has(text, `(rules of commit ${book.commit.slice(0, 12)})`, allEntries, "- `all-entries#build-from-pinned-sources`: ",
+               "- `standard#use-framework-level-apis`: ", "- `frameworks#tls-and-quic`: ", "- `frameworks#completeness`: ",
+               "### Standard (framework entries; a tuned entry's code too): ", `- \`json-tls\`: ${line("json-tls", "standard")}\n`,
+               "`completeness` is missing", "## Verdict", "Verdict: approve | changes | reclassify", "[Violation|Reclassify|Bug|Note] <rule-id> <file:line>",
+               "[Violation, follow-up]")
         ?? hasNot(text, "**Rule**", "Its contract and what validation checks", "Rules as published from commit")
         ?? (text.split(allEntries).length === 2 ? null : "the page's link more than once");
+});
+
+await check("rule answers every id a checklist prints, whatever the entry", async () => {
+    const entry = (fields) => JSON.stringify({ ...JSON.parse(meta), completeness: { routing: true, middleware: true, request: true, response: true }, ...fields });
+    const checklists = await Promise.all([{ mode: "tuned" }, { type: "engine", mode: undefined }, { type: "infrastructure", mode: undefined }]
+        .map((fields) => call("entry_rules", { meta: entry(fields) })));
+    const ids = idsOf(checklists.map((c) => c.error ?? c.text).join("\n"));
+    if (ids.length < 30) return `only ${ids.length} ids: ${ids.join(", ")}`;
+    const answers = await Promise.all(ids.map(async (id) => ({ id, ...(await call("rule", { id })) })));
+    return answers.filter((a) => a.error || !a.text.trim()).map((a) => `${a.id}: ${a.error ?? "empty"}`).join("; ") || null;
 });
 
 await check("entry_rules leaves the tuned rules out of a standard entry", async () => {
@@ -108,7 +126,7 @@ await check("entry_rules gives an engine the engine rules and no completeness", 
     const engine = JSON.stringify({ display_name: "e", language: "C", engine: "epoll", type: "engine", description: "d", repo: "r", enabled: true,
                                     tests: ["json-tls"], maintainers: ["m"], completeness: { routing: false } });
     const { error, text } = await call("entry_rules", { meta: engine });
-    return error ?? hasNot(text, "#use-framework-level-apis") ?? has(text, "# e: engine entry", "### Engine (engine entries): ", "- #rules: ",
+    return error ?? hasNot(text, "#use-framework-level-apis") ?? has(text, "# e: engine entry", "### Engine (engine entries): ", "- `engine#rules`: ",
                                                                     `- \`json-tls\`: ${line("json-tls", "engine")}\n`, "graded for framework entries only");
 });
 
@@ -118,22 +136,29 @@ await check("entry_rules holds an experimental entry to its mode, like every fra
     const { error, text } = await call("entry_rules", { meta: experimental });
     if (error) return error;
     if (text.includes(line("json-tls", "engine"))) return "an engine rule bound";
-    return has(text, "framework entry, experimental tier, standard mode", "- #use-framework-level-apis: ", "- #coverage: ", `- \`json-tls\`: ${line("json-tls", "standard")}`);
+    return has(text, "framework entry, experimental tier, standard mode", "- `standard#use-framework-level-apis`: ", "- `frameworks#coverage`: ", `- \`json-tls\`: ${line("json-tls", "standard")}`);
 });
 
 await check("entry_rules holds a tuned entry to Standard's implementation and adds Tuned's configuration", async () => {
     const tuned = JSON.stringify({ display_name: "x", language: "Go", engine: "x", type: "flagship", mode: "tuned", description: "d",
                                    repo: "r", enabled: true, tests: ["json-tls"], maintainers: ["m"], completeness: {} });
     const { error, text } = await call("entry_rules", { meta: tuned });
-    return error ?? has(text, "- #use-framework-level-apis: ", "- #what-tuned-relaxes: ", "A tuned entry's code is bound by each box's Standard line",
+    return error ?? has(text, "- `standard#use-framework-level-apis`: ", "- `tuned#what-tuned-relaxes`: ", "A tuned entry's code is bound by each box's Standard line",
                         `- \`json-tls\`:\n  - Standard: ${line("json-tls", "standard")}\n  - Tuned: ${line("json-tls", "tuned")}\n`);
 });
 
-await check("entry_rules finds a framework entry missing scored profiles of a family it enters", async () => {
+await check("entry_rules asks once about the scored profiles a framework entry misses of the families it enters", async () => {
     const partial = JSON.stringify({ display_name: "x", language: "Go", engine: "x", type: "emerging", mode: "standard", description: "d",
-                                     repo: "r", enabled: true, tests: ["baseline-h2"], maintainers: ["m"], completeness: { routing: false } });
+                                     repo: "r", enabled: true, tests: ["baseline-h2", "echo-ws"], maintainers: ["m"], completeness: { routing: false } });
     const { error, text } = await call("entry_rules", { meta: partial });
-    return error ?? has(text, "enters the HTTP/2 family without static-h2, baseline-h2c, json-h2c", "says routing is not done");
+    return error ?? has(text.slice(text.indexOf("## To check"), text.indexOf("## Rules")), "HTTP/2 without static-h2, baseline-h2c, json-h2c; WebSocket without echo-ws-pipeline",
+                        "says routing is not done")
+        ?? (text.split("Coverage: ").length === 2 ? null : "more than one line on coverage");
+});
+
+await check("entry_rules sends a hackathon entry to the hackathon's rules", async () => {
+    const { error, text } = await call("entry_rules", { meta: JSON.stringify({ display_name: "my-teapot", language: "COBOL", tests: ["htcpcp"] }) });
+    return error ?? has(text, "https://http-arena.com/hackathon/llms.txt", "rule(\"all-entries\")") ?? hasNot(text, "## Rules", "no profile", "`completeness`");
 });
 
 await check("entry_rules gives the /spec route's rule to an entry whose spec lists h1", async () => {
@@ -167,7 +192,9 @@ await check("profile answers the rules by type, the contract and the names of th
     const { error, text } = await call("profile", { name: "json-tls" });
     return error ?? has(text, "**Standard:**", "**Tuned:**", "**Engine:**", "## Implementation guidelines: ", "### How it works", "## Validation: ", "port 8081",
                         "#serves-the-certificate-the-harness-mounted")
-        ?? hasNot(text, "Parameters", "Running locally", "openssl s_client");
+        ?? hasNot(text, "Parameters", "Running locally", "openssl s_client")
+        // the way it says to read a check works
+        ?? has(text, "rule(\"json-tls#<anchor>\")") ?? (await call("rule", { id: "json-tls#serves-the-certificate-the-harness-mounted" })).error;
 });
 
 await check("profile names the profiles when it does not know one", async () => {
@@ -230,6 +257,30 @@ await check("search_rules ranks the rules that bind first, leaves validation out
     return streaming.includes("8gbit#standard") ? null : `streaming: ${streaming.join(", ")}`;
 });
 
+await check("search_rules finds the rule on what reviewers looked for, by the words they used", async () => {
+    const wanted = {
+        "PGO": "tuned#what-tuned-relaxes", "march native": "standard#settings-must-be-production-documented",
+        "apt packages pinned": "all-entries#build-from-pinned-sources", "compiler": "all-entries#build-from-pinned-sources", "toolchain": "all-entries#build-from-pinned-sources",
+        "unreleased commit": "tuned#what-tuned-relaxes", "unmerged commit": "tuned#what-tuned-relaxes", "precomputed": "all-entries#compute-every-response",
+        "zero-copy": "standard#use-standard-libraries-and-drivers", "QUIC handshake": "frameworks#tls-and-quic"
+    };
+    const answers = await Promise.all(Object.entries(wanted).map(async ([query, rule]) => ({ query, rule, hits: hitsOf((await call("search_rules", { query })).text) })));
+    return answers.filter((a) => !a.hits.includes(a.rule)).map((a) => `"${a.query}" misses ${a.rule}: ${a.hits.slice(0, 3).join(", ")}`).join("; ") || null;
+});
+
+await check("search_rules names the rules that hold most of the words where none holds them all, and says so where nothing does", async () => {
+    const most = await call("search_rules", { query: "unpinned toolchain xyzzy" });
+    const none = await call("search_rules", { query: "xyzzy" });
+    return most.error ?? none.error ?? has(most.text, "Nothing holds every one of these words", "- `all-entries#build-from-pinned-sources`: Build from pinned sources (without: xyzzy)\n")
+        ?? has(none.text, "Nothing holds this word", "leave the case open") ?? (hitsOf(none.text).length ? "hits for a word nothing holds" : null);
+});
+
+await check("search_rules answers a query of hyphens", async () => {
+    const [bare, ending, among] = await Promise.all(["-", "---s", "- cache - disk"].map((query) => call("search_rules", { query })));
+    return !bare.error?.includes("at least one word") ? `"-" answered ${bare.error ?? "without an error"}`
+        : ending.error ?? (hitsOf(among.text)[0] === "static-files#the-cache-is-the-server-s-own-and-follows-the-disk" ? null : `first hit ${hitsOf(among.text)[0]}`);
+});
+
 await check("rule answers the section a link into a profile's page names, and the box for a link to the page", async () => {
     const section = await call("rule", { id: "https://http-arena.com/docs/test-profiles/gateway/gateway-h2/implementation/#cpu-allocation" });
     const check = await call("rule", { id: "https://http-arena.com/docs/test-profiles/h1/json/validation/#no-stale-answers" });
@@ -257,7 +308,7 @@ await check("entry_rules splits problems from what to check, names reference pag
     if (error) return error;
     if (text.includes("#the-cache-is-the-server-s-own")) return "static rules bound without a static profile";
     return has(text, "## To check", "The tier: the pull request gives public evidence", "who owns `repo`", "Read the dependency manifest",
-               "Rule: `standard#use-standard-libraries-and-drivers`", "Reference, for rule(id) where the review needs it: ", "meta-json (#fields");
+               "Rule: `standard#use-standard-libraries-and-drivers`", "Reference, for rule(id) where the review needs it: ", "`meta-json#fields`");
 });
 
 await check("the answers stay small: a checklist for the entry with the most profiles, and a profile without the author's sections", async () => {
@@ -270,10 +321,12 @@ await check("the answers stay small: a checklist for the entry with the most pro
                                           "unary-grpc-tls", "baseline-h3", "static-h3", "echo-ws", "echo-ws-pipeline", "echo-ws-limited", "gateway-64",
                                           "gateway-h3", "production-stack"] });
     const checklist = await call("entry_rules", { meta: plod });
+    const tuned = await call("entry_rules", { meta: JSON.stringify({ ...JSON.parse(plod), mode: "tuned" }) });
     const json = await call("profile", { name: "json" });
     const bytes = (text) => new TextEncoder().encode(text).length;
-    if (checklist.error ?? json.error) return checklist.error ?? json.error;
+    if (checklist.error ?? tuned.error ?? json.error) return checklist.error ?? tuned.error ?? json.error;
     if (bytes(checklist.text) > BUDGET_CHECKLIST) return `entry_rules for plod is ${bytes(checklist.text)} bytes`;
+    if (bytes(tuned.text) > BUDGET_CHECKLIST_TUNED) return `entry_rules for a tuned plod is ${bytes(tuned.text)} bytes`;
     return bytes(json.text) > BUDGET_PROFILE ? `profile json is ${bytes(json.text)} bytes` : null;
 });
 

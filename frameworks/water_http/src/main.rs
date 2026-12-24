@@ -256,13 +256,15 @@ WaterController! {
         spec(context){
             let mut sender =context.sender();
             sender.set_header_ef("Content-Type","text/plain");
-            _= sender.send_str("ok").await;
+            _= sender.send_str("Hello World").await;
         }
 
         HEAD => spec => spec_head(context){
             let mut sender = context.sender();
             sender.set_header_ef("Content-Type","text/plain");
-            _= sender.send_str("ok").await;
+              _= sender.send_data_as_final_response( 
+                http::ResponseData::Slice(&[])      
+            );
         }
 
         OPTIONS => spec => spec_options(context){
@@ -347,7 +349,7 @@ WaterController! {
              let data =  get_data();
         let count = count.parse::<usize>().unwrap_or(0).min(data.len());
         let m = context.get_from_path_query("m").map(|i| i.parse::<i64>().unwrap_or(1)).unwrap_or(1)
-            .clamp(1,50);
+            ;
 
 
         let ds:Vec<ProcessedItem> = (&data[..count])

@@ -1735,7 +1735,8 @@ dependencies = [
 [[package]]
 name = "water_http"
 version = "4.0.10"
-source = "git+https://github.com/HassanSharara/water_http?rev=81b86c4#81b86c4e4a1a0599dff1a80232aec2766b61053c"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc3d35dcc1bf2a5583de288a2dfe634b1db900853bf8de67935d159507f084cc"
 dependencies = [
  "brotli",
  "byteorder",
@@ -1787,9 +1788,9 @@ dependencies = [
 
 [[package]]
 name = "water_http_utils"
-version = "0.4.2"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e06ed740d27a812241a8309444c09055ece75bf07f934071aa00f9ff3457498e"
+checksum = "db23083978536dc0989e84dbc50ef5e5f804560533680c186eee04c04a07452c"
 dependencies = [
  "memchr",
  "serde",

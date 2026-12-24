@@ -1,0 +1,388 @@
+[INFO] Starting granian (main PID: 8)
+[INFO] Listening at: http://0.0.0.0:8080
+[INFO] Starting granian (main PID: 9)
+[INFO] Listening at: https://0.0.0.0:8081
+[INFO] Spawning worker-1 with PID: 13
+[INFO] Spawning worker-1 with PID: 12
+[INFO] Spawning worker-2 with PID: 16
+[INFO] Spawning worker-2 with PID: 17
+[INFO] Spawning worker-3 with PID: 20
+[INFO] Spawning worker-3 with PID: 21
+[INFO] Spawning worker-4 with PID: 24
+[INFO] Spawning worker-4 with PID: 25
+[INFO] Spawning worker-5 with PID: 29
+[INFO] Spawning worker-5 with PID: 28
+[INFO] Spawning worker-6 with PID: 32
+[INFO] Spawning worker-6 with PID: 33
+[INFO] Spawning worker-7 with PID: 36
+[INFO] Spawning worker-7 with PID: 37
+[INFO] Spawning worker-8 with PID: 40
+[INFO] Spawning worker-8 with PID: 41
+[INFO] Spawning worker-9 with PID: 44
+[INFO] Spawning worker-9 with PID: 45
+[INFO] Spawning worker-10 with PID: 48
+[INFO] Spawning worker-10 with PID: 49
+[INFO] Spawning worker-11 with PID: 52
+[INFO] Spawning worker-11 with PID: 53
+[INFO] Spawning worker-12 with PID: 56
+[INFO] Spawning worker-12 with PID: 57
+[INFO] Spawning worker-13 with PID: 59
+[INFO] Spawning worker-13 with PID: 62
+[INFO] Spawning worker-14 with PID: 63
+[INFO] Spawning worker-15 with PID: 67
+[INFO] Spawning worker-14 with PID: 66
+[INFO] Spawning worker-15 with PID: 70
+[INFO] Spawning worker-16 with PID: 71
+[INFO] Spawning worker-16 with PID: 74
+[INFO] Spawning worker-17 with PID: 75
+[INFO] Spawning worker-18 with PID: 79
+[INFO] Spawning worker-17 with PID: 78
+[INFO] Spawning worker-19 with PID: 82
+[INFO] Spawning worker-18 with PID: 83
+[INFO] Spawning worker-20 with PID: 86
+[INFO] Spawning worker-19 with PID: 87
+[INFO] Spawning worker-21 with PID: 90
+[INFO] Spawning worker-20 with PID: 91
+[INFO] Spawning worker-22 with PID: 94
+[INFO] Spawning worker-21 with PID: 95
+[INFO] Spawning worker-23 with PID: 98
+[INFO] Spawning worker-22 with PID: 99
+[INFO] Spawning worker-24 with PID: 102
+[INFO] Spawning worker-23 with PID: 103
+[INFO] Spawning worker-24 with PID: 106
+[INFO] Spawning worker-25 with PID: 107
+[INFO] Spawning worker-26 with PID: 111
+[INFO] Spawning worker-25 with PID: 110
+[INFO] Spawning worker-27 with PID: 113
+[INFO] Spawning worker-26 with PID: 116
+[INFO] Spawning worker-27 with PID: 118
+[INFO] Spawning worker-28 with PID: 120
+[INFO] Spawning worker-29 with PID: 122
+[INFO] Spawning worker-30 with PID: 124
+[INFO] Spawning worker-28 with PID: 126
+[INFO] Spawning worker-31 with PID: 127
+[INFO] Spawning worker-32 with PID: 130
+[INFO] Spawning worker-29 with PID: 131
+[INFO] Spawning worker-30 with PID: 135
+[INFO] Spawning worker-33 with PID: 134
+[INFO] Spawning worker-31 with PID: 137
+[INFO] Spawning worker-34 with PID: 140
+[INFO] Spawning worker-32 with PID: 142
+[INFO] Spawning worker-35 with PID: 144
+[INFO] Spawning worker-36 with PID: 147
+[INFO] Spawning worker-33 with PID: 145
+[INFO] Spawning worker-34 with PID: 150
+[INFO] Spawning worker-37 with PID: 152
+[INFO] Spawning worker-38 with PID: 155
+[INFO] Spawning worker-35 with PID: 154
+[INFO] Spawning worker-39 with PID: 158
+[INFO] Spawning worker-36 with PID: 159
+[INFO] Spawning worker-37 with PID: 162
+[INFO] Spawning worker-40 with PID: 163
+[INFO] Spawning worker-38 with PID: 165
+[INFO] Spawning worker-41 with PID: 167
+[INFO] Spawning worker-42 with PID: 171
+[INFO] Spawning worker-39 with PID: 170
+[INFO] Spawning worker-43 with PID: 174
+[INFO] Spawning worker-40 with PID: 175
+[INFO] Spawning worker-44 with PID: 177
+[INFO] Spawning worker-41 with PID: 180
+[INFO] Spawning worker-45 with PID: 182
+[INFO] Spawning worker-42 with PID: 183
+[INFO] Spawning worker-46 with PID: 186
+[INFO] Spawning worker-43 with PID: 188
+[INFO] Spawning worker-44 with PID: 190
+[INFO] Spawning worker-47 with PID: 191
+[INFO] Spawning worker-45 with PID: 193
+[INFO] Spawning worker-48 with PID: 196
+[INFO] Spawning worker-46 with PID: 198
+[INFO] Spawning worker-49 with PID: 200
+[INFO] Spawning worker-50 with PID: 203
+[INFO] Spawning worker-47 with PID: 202
+[INFO] Spawning worker-48 with PID: 206
+[INFO] Spawning worker-51 with PID: 208
+[INFO] Spawning worker-52 with PID: 211
+[INFO] Spawning worker-49 with PID: 210
+[INFO] Spawning worker-53 with PID: 214
+[INFO] Spawning worker-50 with PID: 215
+[INFO] Spawning worker-51 with PID: 219
+[INFO] Spawning worker-54 with PID: 217
+[INFO] Spawning worker-55 with PID: 222
+[INFO] Spawning worker-56 with PID: 225
+[INFO] Spawning worker-52 with PID: 223
+[INFO] Spawning worker-53 with PID: 228
+[INFO] Spawning worker-57 with PID: 230
+[INFO] Spawning worker-54 with PID: 231
+[INFO] Spawning worker-55 with PID: 234
+[INFO] Spawning worker-58 with PID: 235
+[INFO] Spawning worker-59 with PID: 239
+[INFO] Spawning worker-56 with PID: 238
+[INFO] Spawning worker-57 with PID: 243
+[INFO] Spawning worker-60 with PID: 242
+[INFO] Spawning worker-58 with PID: 246
+[INFO] Spawning worker-59 with PID: 249
+[INFO] Spawning worker-61 with PID: 247
+[INFO] Spawning worker-60 with PID: 252
+[INFO] Spawning worker-62 with PID: 253
+[INFO] Spawning worker-63 with PID: 257
+[INFO] Spawning worker-61 with PID: 255
+[INFO] Spawning worker-64 with PID: 260
+[INFO] Started worker-13
+[INFO] Started worker-13 runtime-1
+[INFO] Started worker-2
+[INFO] Started worker-2 runtime-1
+[INFO] Spawning worker-62 with PID: 265
+[INFO] Started worker-9
+[INFO] Started worker-9 runtime-1
+[INFO] Spawning worker-63 with PID: 270
+[INFO] Started worker-6
+[INFO] Started worker-6 runtime-1
+[INFO] Spawning worker-64 with PID: 275
+[INFO] Started worker-3
+[INFO] Started worker-3 runtime-1
+[INFO] Started worker-7
+[INFO] Started worker-7 runtime-1
+[INFO] Started worker-18
+[INFO] Started worker-18 runtime-1
+[INFO] Started worker-13
+[INFO] Started worker-13 runtime-1
+[INFO] Started worker-15
+[INFO] Started worker-15 runtime-1
+[INFO] Started worker-1
+[INFO] Started worker-1 runtime-1
+[INFO] Started worker-7
+[INFO] Started worker-7 runtime-1
+[INFO] Started worker-4
+[INFO] Started worker-2
+[INFO] Started worker-2 runtime-1
+[INFO] Started worker-4 runtime-1
+[INFO] Started worker-5
+[INFO] Started worker-5 runtime-1
+[INFO] Started worker-16
+[INFO] Started worker-16 runtime-1
+[INFO] Started worker-3
+[INFO] Started worker-3 runtime-1
+[INFO] Started worker-17
+[INFO] Started worker-16
+[INFO] Started worker-16 runtime-1
+[INFO] Started worker-17 runtime-1
+[INFO] Started worker-5
+[INFO] Started worker-5 runtime-1
+[INFO] Started worker-28
+[INFO] Started worker-28 runtime-1
+[INFO] Started worker-12
+[INFO] Started worker-12 runtime-1
+[INFO] Started worker-12
+[INFO] Started worker-12 runtime-1
+[INFO] Started worker-4
+[INFO] Started worker-4 runtime-1
+[INFO] Started worker-23
+[INFO] Started worker-23 runtime-1
+[INFO] Started worker-19
+[INFO] Started worker-19 runtime-1
+[INFO] Started worker-10
+[INFO] Started worker-14
+[INFO] Started worker-14 runtime-1
+[INFO] Started worker-10 runtime-1
+[INFO] Started worker-25
+[INFO] Started worker-25 runtime-1
+[INFO] Started worker-28
+[INFO] Started worker-28 runtime-1
+[INFO] Started worker-18
+[INFO] Started worker-18 runtime-1
+[INFO] Started worker-21
+[INFO] Started worker-6
+[INFO] Started worker-6 runtime-1
+[INFO] Started worker-21 runtime-1
+[INFO] Started worker-14
+[INFO] Started worker-14 runtime-1
+[INFO] Started worker-9
+[INFO] Started worker-17
+[INFO] Started worker-17 runtime-1
+[INFO] Started worker-30
+[INFO] Started worker-31
+[INFO] Started worker-30 runtime-1
+[INFO] Started worker-31 runtime-1
+[INFO] Started worker-8
+[INFO] Started worker-8 runtime-1
+[INFO] Started worker-10
+[INFO] Started worker-10 runtime-1
+[INFO] Started worker-11
+[INFO] Started worker-11 runtime-1
+[INFO] Started worker-9 runtime-1
+[INFO] Started worker-21
+[INFO] Started worker-21 runtime-1
+[INFO] Started worker-27
+[INFO] Started worker-27 runtime-1
+[INFO] Started worker-27
+[INFO] Started worker-27 runtime-1
+[INFO] Started worker-19
+[INFO] Started worker-19 runtime-1
+[INFO] Started worker-36
+[INFO] Started worker-36 runtime-1
+[INFO] Started worker-29
+[INFO] Started worker-29 runtime-1
+[INFO] Started worker-22
+[INFO] Started worker-22 runtime-1
+[INFO] Started worker-1
+[INFO] Started worker-1 runtime-1
+[INFO] Started worker-22
+[INFO] Started worker-22 runtime-1
+[INFO] Started worker-26
+[INFO] Started worker-26 runtime-1
+[INFO] Started worker-8
+[INFO] Started worker-20
+[INFO] Started worker-8 runtime-1
+[INFO] Started worker-20 runtime-1
+[INFO] Started worker-33
+[INFO] Started worker-33 runtime-1
+[INFO] Started worker-24
+[INFO] Started worker-24 runtime-1
+[INFO] Started worker-34
+[INFO] Started worker-34 runtime-1
+[INFO] Started worker-15
+[INFO] Started worker-15 runtime-1
+[INFO] Started worker-33
+[INFO] Started worker-33 runtime-1
+[INFO] Started worker-20
+[INFO] Started worker-20 runtime-1
+[INFO] Started worker-41
+[INFO] Started worker-41 runtime-1
+[INFO] Started worker-36
+[INFO] Started worker-36 runtime-1
+[INFO] Started worker-38
+[INFO] Started worker-38 runtime-1
+[INFO] Started worker-42
+[INFO] Started worker-42 runtime-1
+[INFO] Started worker-23
+[INFO] Started worker-23 runtime-1
+[INFO] Started worker-42
+[INFO] Started worker-42 runtime-1
+[INFO] Started worker-40
+[INFO] Started worker-40 runtime-1
+[INFO] Started worker-58
+[INFO] Started worker-58 runtime-1
+[INFO] Started worker-50
+[INFO] Started worker-50 runtime-1
+[INFO] Started worker-59
+[INFO] Started worker-59 runtime-1
+[INFO] Started worker-53
+[INFO] Started worker-53 runtime-1
+[INFO] Started worker-30
+[INFO] Started worker-44
+[INFO] Started worker-44 runtime-1
+[INFO] Started worker-35
+[INFO] Started worker-30 runtime-1
+[INFO] Started worker-35 runtime-1
+[INFO] Started worker-11
+[INFO] Started worker-11 runtime-1
+[INFO] Started worker-29
+[INFO] Started worker-29 runtime-1
+[INFO] Started worker-54
+[INFO] Started worker-54 runtime-1
+[INFO] Started worker-25
+[INFO] Started worker-25 runtime-1
+[INFO] Started worker-62
+[INFO] Started worker-62 runtime-1
+[INFO] Started worker-61
+[INFO] Started worker-61 runtime-1
+[INFO] Started worker-35
+[INFO] Started worker-35 runtime-1
+[INFO] Started worker-24
+[INFO] Started worker-24 runtime-1
+[INFO] Started worker-63
+[INFO] Started worker-63 runtime-1
+[INFO] Started worker-31
+[INFO] Started worker-31 runtime-1
+[INFO] Started worker-44
+[INFO] Started worker-44 runtime-1
+[INFO] Started worker-58
+[INFO] Started worker-58 runtime-1
+[INFO] Started worker-26
+[INFO] Started worker-26 runtime-1
+[INFO] Started worker-52
+[INFO] Started worker-52 runtime-1
+[INFO] Started worker-43
+[INFO] Started worker-43 runtime-1
+[INFO] Started worker-32
+[INFO] Started worker-32 runtime-1
+[INFO] Started worker-53
+[INFO] Started worker-53 runtime-1
+[INFO] Started worker-43
+[INFO] Started worker-43 runtime-1
+[INFO] Started worker-39
+[INFO] Started worker-39 runtime-1
+[INFO] Started worker-60
+[INFO] Started worker-34
+[INFO] Started worker-34 runtime-1
+[INFO] Started worker-60 runtime-1
+[INFO] Started worker-45
+[INFO] Started worker-47
+[INFO] Started worker-45 runtime-1
+[INFO] Started worker-47 runtime-1
+[INFO] Started worker-48
+[INFO] Started worker-48 runtime-1
+[INFO] Started worker-59
+[INFO] Started worker-32
+[INFO] Started worker-59 runtime-1
+[INFO] Started worker-32 runtime-1
+[INFO] Started worker-61
+[INFO] Started worker-61 runtime-1
+[INFO] Started worker-38
+[INFO] Started worker-38 runtime-1
+[INFO] Started worker-37
+[INFO] Started worker-37 runtime-1
+[INFO] Started worker-62
+[INFO] Started worker-62 runtime-1
+[INFO] Started worker-46
+[INFO] Started worker-46 runtime-1
+[INFO] Started worker-45
+[INFO] Started worker-45 runtime-1
+[INFO] Started worker-63
+[INFO] Started worker-63 runtime-1
+[INFO] Started worker-54
+[INFO] Started worker-54 runtime-1
+[INFO] Started worker-55
+[INFO] Started worker-55 runtime-1
+[INFO] Started worker-41
+[INFO] Started worker-41 runtime-1
+[INFO] Started worker-47
+[INFO] Started worker-47 runtime-1
+[INFO] Started worker-46
+[INFO] Started worker-48
+[INFO] Started worker-48 runtime-1
+[INFO] Started worker-46 runtime-1
+[INFO] Started worker-37
+[INFO] Started worker-37 runtime-1
+[INFO] Started worker-57
+[INFO] Started worker-57 runtime-1
+[INFO] Started worker-55
+[INFO] Started worker-55 runtime-1
+[INFO] Started worker-40
+[INFO] Started worker-40 runtime-1
+[INFO] Started worker-64
+[INFO] Started worker-64 runtime-1
+[INFO] Started worker-50
+[INFO] Started worker-50 runtime-1
+[INFO] Started worker-60
+[INFO] Started worker-60 runtime-1
+[INFO] Started worker-56
+[INFO] Started worker-56 runtime-1
+[INFO] Started worker-64
+[INFO] Started worker-64 runtime-1
+[INFO] Started worker-51
+[INFO] Started worker-51 runtime-1
+[INFO] Started worker-56
+[INFO] Started worker-56 runtime-1
+[INFO] Started worker-57
+[INFO] Started worker-57 runtime-1
+[INFO] Started worker-49
+[INFO] Started worker-49 runtime-1
+[INFO] Started worker-49
+[INFO] Started worker-49 runtime-1
+[INFO] Started worker-52
+[INFO] Started worker-52 runtime-1
+[INFO] Started worker-39
+[INFO] Started worker-39 runtime-1
+[INFO] Started worker-51
+[INFO] Started worker-51 runtime-1

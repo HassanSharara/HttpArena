@@ -24,6 +24,10 @@ Requests `GET /static/reset.css` over HTTP/2 and verifies the response size is g
 
 Sends `GET /static/nonexistent.txt` over HTTP/2 and verifies the server returns **HTTP 404**.
 
+## Path traversal
+
+The requests of [static-tls's path traversal check](../../h1/static-tls/validation/#path-traversal), over HTTP/2 on port 8443: 112 of them, the absolute form being HTTP/1.1 only. Each goes on its own connection with the `:path` exactly as written, and the check fails if any response contains `/data/dataset.json`, `/certs/server.key`, `/proc/version` or `/etc/passwd`.
+
 ## TLS checks
 
 This profile's TLS listener on port 8443 also goes through the shared TLS checks. The certificate must be the one the harness mounted, the connection must negotiate TLS 1.3 with an AEAD cipher, and ALPN must not name a protocol the client did not offer. They are documented once, under [json-tls validation](../../h1/json-tls/validation/#tls-checks).

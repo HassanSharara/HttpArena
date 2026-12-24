@@ -44,6 +44,12 @@ impl<'a> FortunesTemplate<'a> {
             id: r.get(0),
             message: r.get(1),
         }));
+        models.push(
+            Fortune {
+                id:0,
+                message:"Additional fortune added at request time"
+            }
+        );
 
         let template = FortunesTemplate { fortunes: models };
         let mut writer = BytesMuteWriter(&mut **buffer);

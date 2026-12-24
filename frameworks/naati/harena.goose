@@ -1,10 +1,3 @@
-// HttpArena benchmark handler module for naati (compiled into naati via wire-module.pl).
-// Uses Goose's built-in stdlib `json` module (stdlib/json.goose) for both parsing
-// /data/dataset.json at startup and serializing /json/{count}?m={multiplier} per request.
-// Answers /baseline11 (GET/POST), /baseline2 (GET), /json/{count}?m={multiplier} (GET),
-// /echo (POST), /delay/{ms} (GET, non-blocking CS_DELAY timer), /spec (GET/HEAD/OPTIONS/POST),
-// /spec/headers (GET/POST), /benchmark.BenchmarkService/GetSum (POST unary gRPC), and
-// /pipeline (GET); /static/* runs on naati's native static file handler.
 import std;
 import json;
 import core.sys;
@@ -113,8 +106,6 @@ fn arena_ensure_dataset() {
     if !json::finish(jr) { arena_item_count = 0; }
 }
 
-// ---- query string & integer parsing ----
-
 checkfree inline fn arena_parse_int(s: const u8[:]) -> i64 {
     var p: i64 = 0;
     let nlen = s.len;
@@ -192,8 +183,6 @@ checkfree inline fn arena_arg_m(args: const u8[:]) -> i64 {
     return 1;
 }
 
-// ---- response helpers ----
-
 fn arena_send_resp(r: Req&, status: i64, ctype: const u8[:], body: const u8[:]) -> i64 {
     if r.method == M_HEAD { r.header_only = true; }
     r.o_status = status;
@@ -216,8 +205,6 @@ fn arena_send_spec_headers(r: Req&) -> i64 {
     };
     return arena_send_resp(r, 200, "text/plain", arena_hdr_buf[..]);
 }
-
-// ---- unary gRPC: benchmark.BenchmarkService/GetSum (SumRequest -> SumReply) ----
 
 fn arena_read_varint(buf: const u8[:], pos: i64&, lim: i64, out: u64&) -> bool {
     var val: u64 = 0;
@@ -277,13 +264,11 @@ fn arena_handle_grpc_sum(r: Req&, body: const u8[:]) -> i64 {
     }
     let res = (a + b) as! i32;
     arena_num_buf.clear();
-    // 5-byte gRPC frame header (flag=0, big-endian length filled below)
     arena_num_buf.push(0);
     arena_num_buf.push(0);
     arena_num_buf.push(0);
     arena_num_buf.push(0);
     arena_num_buf.push(0);
-    // Protobuf SumReply: field 1 (int32 result), wire type 0 (varint) => tag 0x08
     arena_num_buf.push(8);
     arena_write_varint(arena_num_buf, (res as i64) as! u64);
     let mlen = arena_num_buf.len - 5;
@@ -293,8 +278,6 @@ fn arena_handle_grpc_sum(r: Req&, body: const u8[:]) -> i64 {
     arena_num_buf[4] = (mlen & 0xff) as u8;
     return arena_send_resp(r, 200, "application/grpc", arena_num_buf[..]);
 }
-
-// ---- GET /json/{count}?m={multiplier} (serialized via stdlib/json.goose) ----
 
 fn arena_json_serialize(count: i64, m: i64, out: u8[>..]&) {
     out.push('{');
@@ -383,12 +366,6 @@ fn arena_json_handler(r: Req&, uri: const u8[:]) -> i64 {
     return arena_send_resp(r, 200, "application/json", out[..]);
 }
 
-// ---- fast inline body parse for already-buffered small POST /baseline11 ----
-// Returns true and writes parsed body bytes into arena_echo_buf only when the
-// entire HTTP/1.1 body (CL or simple chunked without trailers/extensions) is
-// already buffered in c.ib. On any partial, large, or unusual framing, returns
-// false without modifying c.in_pos so UM_ARENA handles it via the full reader.
-
 fn arena_try_inline_post(r: Req&) -> bool {
     var c .= hn_conns.items[r.conn];
     if c.h2s >= 0 || c.h3s >= 0 || r.sr >= 0 || r.h_expect.off >= 0 { return false; }
@@ -407,7 +384,6 @@ fn arena_try_inline_post(r: Req&) -> bool {
         r.lingering_close = false;
         return true;
     }
-    // Chunked: scan chunks completely within c.ib[c.in_pos..c.ib_len].
     var pos = c.in_pos;
     let lim = c.ib_len;
     arena_echo_buf.clear();
@@ -445,8 +421,6 @@ fn arena_try_inline_post(r: Req&) -> bool {
     }
     return false;
 }
-
-// ---- async request body completion callback (UM_ARENA) ----
 
 fn arena_post_finish(idx: i64, ui: i64) {
     var c .= hn_conns.items[idx];
@@ -508,8 +482,6 @@ fn arena_start_body(r: Req&) -> i64 {
     return RC_UPSTREAM;
 }
 
-// ---- RFC 6455 WebSocket echo (/ws: echo-ws, echo-ws-pipeline, echo-ws-limited) ----
-
 inline fn arena_tolower(ch: u8) -> u8 {
     return if ch >= 'A' && ch <= 'Z' { ch + 32 } else { ch };
 }
@@ -554,7 +526,6 @@ fn arena_ws_append_ob(c: Conn&, src: const u8[:]) {
 }
 
 fn arena_ws_flush_ob(idx: i64) -> i64 {
-    // 1 all flushed, 0 E_AGAIN (pending in c.ob), -1 fatal error (connection closed)
     var c .= hn_conns.items[idx];
     while c.ob_pos < c.ob_len {
         let n = cn_write(c, hn_mem.items[c.ob_off + c.ob_pos..c.ob_off + c.ob_len]);
@@ -574,7 +545,6 @@ fn arena_ws_flush_ob(idx: i64) -> i64 {
 }
 
 fn arena_ws_write_out(idx: i64) -> i64 {
-    // Sends arena_ws_out directly through cn_write, spilling any unsent tail into c.ob.
     if arena_ws_out.len == 0 { return 1; }
     var c .= hn_conns.items[idx];
     if c.ob_pos < c.ob_len {
@@ -822,13 +792,7 @@ fn arena_ws_event(idx: i64) {
                     let m2 = hn_mem.items[ib_base + moff + 2];
                     let m3 = hn_mem.items[ib_base + moff + 3];
                     let pbase = ib_base + poff;
-                    if plen == 5 {
-                        arena_ws_out.push(hn_mem.items[pbase] ^ m0);
-                        arena_ws_out.push(hn_mem.items[pbase + 1] ^ m1);
-                        arena_ws_out.push(hn_mem.items[pbase + 2] ^ m2);
-                        arena_ws_out.push(hn_mem.items[pbase + 3] ^ m3);
-                        arena_ws_out.push(hn_mem.items[pbase + 4] ^ m0);
-                    } else if plen > 0 {
+                    if plen > 0 {
                         let dst_off = arena_ws_out.len;
                         arena_ws_out.resize(dst_off + plen, 0);
                         arena_ws_xor(arena_ws_out[dst_off..dst_off + plen], hn_mem.items[pbase..pbase + plen], m0, m1, m2, m3);
@@ -871,8 +835,6 @@ fn arena_ws_event(idx: i64) {
     }
 }
 
-// ---- main location handler ----
-
 inline fn arena_hex(ch: u8) -> i64 {
     if ch >= '0' && ch <= '9' { return (ch - '0') as i64; }
     if ch >= 'a' && ch <= 'f' { return (ch - 'a' + 10) as i64; }
@@ -880,8 +842,6 @@ inline fn arena_hex(ch: u8) -> i64 {
     return -1;
 }
 
-// Rejects raw non-ASCII bytes (>= 0x80) and percent-encoded overlong UTF-8 sequences
-// (%C0, %C1, %E0%80..%9F, %F0%80..%8F) in the raw HTTP/1.1 request-target (RFC 9110 / RFC 3629).
 fn arena_bad_raw_uri(raw: const u8[:]) -> bool {
     var i: i64 = 0;
     let n = raw.len;

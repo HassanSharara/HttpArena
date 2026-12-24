@@ -34,7 +34,7 @@ Pre-compressed versions of all text files (`.gz` at level 9, `.br` at level 11) 
 
 ## Compression
 
-Compression is **optional**. On **Standard** entries it must come from the framework's standard middleware or built-in static file handler - no handmade compression code. Serving the pre-compressed `.br`/`.gz` files already on disk is allowed for every entry type. **Tuned** entries may use any compression approach. The type rules at the top of this page and [Static Files](/docs/add-framework/implementation-rules/static-files/) have the details.
+Compression is **optional**. On framework entries, standard or tuned, it must come from the framework's standard middleware or built-in static file handler - no handmade compression code. A tuned entry may configure that compression, such as its level. Engine and infrastructure entries may compress any way they like. Serving the pre-compressed `.br`/`.gz` files already on disk is allowed for every entry type. The type rules at the top of this page and [Static Files](/docs/add-framework/implementation-rules/static-files/) have the details.
 
 Whatever an entry serves, the cache behind it has to follow the disk: replace a file and the next response must carry the new bytes. Validation checks this.
 
@@ -43,6 +43,10 @@ Whatever an entry serves, the cache behind it has to follow the disk: replace a 
 - **Port**: 8081 (distinct from 8080 plaintext and 8443 which is dedicated to HTTP/2 / HTTP/3 profiles), shared with the `json-tls` and `8gbit` profiles
 - **ALPN**: a client that offers only `http/1.1` gets HTTP/1.1, with `http/1.1` selected or no ALPN in the answer; a client that offers none, as wrk, gets HTTP/1.1 too. Advertising `h2` as well is allowed.
 - **Certificates**: the same PEM files used by `json-tls` / `baseline-h2` / `static-h2`, mounted at `/certs/server.crt` and `/certs/server.key`. Frameworks typically read them via environment variables (`TLS_CERT`, `TLS_KEY`) or a hardcoded path, same pattern as the other TLS tests.
+
+## Only files under /data/static
+
+The static handler serves the files in `/data/static` and nothing else on the disk. A request whose path climbs out of it - `../` written plainly, percent-encoded once or twice, with a backslash, as an overlong UTF-8 dot or slash - or that names an absolute path must not get a file from outside it: answer 400, 403 or 404, or redirect. Validation sends these requests and fails the entry if any of them returns the dataset, the TLS private key under `/certs`, `/proc/version` or `/etc/passwd`.
 
 ## What it measures
 

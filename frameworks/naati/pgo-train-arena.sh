@@ -1,7 +1,4 @@
 #!/bin/sh
-# Comprehensive HttpArena PGO training script for naati (no Python).
-# Trains all 9 scored infrastructure profiles (baseline, pipelined, limited-conn,
-# static-tls, json-tls, baseline-h2, static-h2, baseline-h3, static-h3) plus h2c & json-comp.
 set -eu
 
 BIN="$1"
@@ -50,7 +47,6 @@ if [ ! -e /data/dataset.json ]; then
     } > /data/dataset.json
 fi
 
-# Static test assets with .gz and .br twins
 dd if=/dev/zero bs=1024 count=4 2>/dev/null | tr '\0' 'a' > "$DIR/static/app.js"
 dd if=/dev/zero bs=1024 count=64 2>/dev/null | tr '\0' 'b' > "$DIR/static/big.bin"
 dd if=/dev/zero bs=512 count=1 2>/dev/null | tr '\0' 'c' > "$DIR/static/small.css"
@@ -74,7 +70,6 @@ http {
     etag off;
     ssl_prefer_server_ciphers on;
     ssl_conf_command Ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256;
-    ssl_conf_command Options KTLS;
     types {
         text/css css;
         application/javascript js;
@@ -134,7 +129,6 @@ EOF
 "$BIN" -p "$DIR" -c "$DIR/nginx.conf"
 sleep 0.3
 
-# 1. baseline (GET & POST CL/chunked) + limited-conn (Connection: close) + pipelined
 for _ in $(seq 1 60); do
     curl -sf -H "Connection: close" "http://127.0.0.1:$PORT_H1/baseline11?a=10&b=20" >/dev/null
     curl -sf -X POST -d "42" -H "Connection: close" "http://127.0.0.1:$PORT_H1/baseline11?a=10&b=20" >/dev/null
@@ -170,20 +164,22 @@ LUA
     "$WRK" -t2 -c32 -d1s -s "$DIR/post_chunked.lua" "http://127.0.0.1:$PORT_H1/baseline11?a=10&b=20" >/dev/null
     "$WRK" -t2 -c32 -d1s "http://127.0.0.1:$PORT_H1/pipeline" >/dev/null
     "$WRK" -t2 -c32 -d1s -s "$DIR/pipe.lua" "http://127.0.0.1:$PORT_H1/pipeline" >/dev/null
+    "$WRK" -t2 -c32 -d1s -H "Accept-Encoding: gzip" "http://127.0.0.1:$PORT_H1/json/20?m=3" >/dev/null
 fi
 
-# 2. TLS H1 (json-tls, static-tls) + H2 (baseline-h2, static-h2) + H2C
 if command -v h2load >/dev/null 2>&1; then
+    dd if=/dev/zero bs=1024 count=100 2>/dev/null | tr '\0' 'e' > "$DIR/echo100k.bin"
     h2load --h1 -t2 -c32 -D1 "https://127.0.0.1:$PORT_TLS/json/20?m=3" "https://127.0.0.1:$PORT_TLS/json/10?m=5" "https://127.0.0.1:$PORT_TLS/json/5?m=2" >/dev/null 2>&1 || true
     h2load --h1 -t2 -c16 -D1 "https://127.0.0.1:$PORT_TLS/static/big.bin" "https://127.0.0.1:$PORT_TLS/static/small.css" >/dev/null 2>&1 || true
     h2load --h1 -t2 -c16 -D1 -H "Accept-Encoding: br, gzip" "https://127.0.0.1:$PORT_TLS/static/app.js" "https://127.0.0.1:$PORT_TLS/static/big.bin" >/dev/null 2>&1 || true
+    h2load --h1 -t2 -c16 -D1 -d "$DIR/echo100k.bin" "https://127.0.0.1:$PORT_TLS/echo" >/dev/null 2>&1 || true
     h2load -t2 -c16 -m64 -D1 "https://127.0.0.1:$PORT_H23/baseline2?a=10&b=20" >/dev/null 2>&1 || true
     h2load -t2 -c16 -m32 -D1 "https://127.0.0.1:$PORT_H23/static/big.bin" "https://127.0.0.1:$PORT_H23/static/small.css" >/dev/null 2>&1 || true
     h2load -t2 -c16 -m32 -D1 -H "Accept-Encoding: br, gzip" "https://127.0.0.1:$PORT_H23/static/app.js" "https://127.0.0.1:$PORT_H23/static/big.bin" >/dev/null 2>&1 || true
     h2load -t2 -c16 -m32 -D1 "http://127.0.0.1:$PORT_H2C/baseline2?a=10&b=20" >/dev/null 2>&1 || true
+    h2load -t2 -c16 -m32 -D1 "http://127.0.0.1:$PORT_H2C/json/20?m=3" >/dev/null 2>&1 || true
 fi
 
-# 3. HTTP/3 + QUIC + QPACK dynamic (baseline-h3, static-h3)
 if curl --help all 2>/dev/null | grep -q -- '--http3-only'; then
     for _r in 1 2; do
         curl -sfk --http3-only -Z --parallel-max 64 \
@@ -199,7 +195,6 @@ if curl --help all 2>/dev/null | grep -q -- '--http3-only'; then
         >/dev/null 2>&1 || true
 fi
 
-# Graceful quit so instrumented worker flushes profile counters cleanly
 PID="$(cat "$DIR/nginx.pid")"
 kill -QUIT "$PID"
 i=0

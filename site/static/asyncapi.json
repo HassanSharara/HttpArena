@@ -52,7 +52,7 @@
         "$ref": "#/channels/echo"
       },
       "summary": "Echo every message back unchanged, with the same opcode",
-      "description": "**Standard:** Must use the framework standard WebSocket API with default buffer sizes. No custom batching or read-ahead optimizations. The upgrade handshake must be handled by the framework's own WebSocket support - pre-computing or caching the 101 response across connections is not allowed.\n\n**Tuned:** May optimize WebSocket frame handling, the upgrade path, and buffer sizes, and use custom frame parsers or batched read paths, as long as every connection performs a real handshake.",
+      "description": "Each message comes back as one frame, with the opcode and payload it arrived with. Every connection performs a real handshake: no 101 response is pre-computed or cached.\n\nThe rules for each entry type and mode are in each profile's Implementation Guidelines: [Echo](https://http-arena.com/docs/test-profiles/ws/echo/implementation/), [Echo Pipelined](https://http-arena.com/docs/test-profiles/ws/echo-pipeline/implementation/), [Echo Limited-conn](https://http-arena.com/docs/test-profiles/ws/echo-limited/implementation/).",
       "externalDocs": {
         "description": "Implementation Guidelines",
         "url": "https://http-arena.com/docs/test-profiles/ws/echo/implementation/"

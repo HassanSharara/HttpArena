@@ -1,7 +1,7 @@
 use valk.sync
 
 + fn delay(ctx: &RouteCtx) {
-    let ms = (ctx.route.param_view(ctx.req.path, "ms") !? "").to_uint() !? 0
+    let ms = (ctx.route.param_view(ctx.req.path, "ms") ! "").to_uint() ! 0
     if ms > 0 {
         let pending = ctx.res.defer()
         sync.delay(ms, fn() {

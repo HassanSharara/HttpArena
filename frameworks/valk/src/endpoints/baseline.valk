@@ -8,10 +8,10 @@ fn trim_ascii_ws(data: local &[u8]) local &[u8] {
 
 + fn baseline(ctx: &RouteCtx) {
     let req = ctx.req
-    let a = (req.query_param_view("a") !? "").to_int() !? 0
-    let b = (req.query_param_view("b") !? "").to_int() !? 0
+    let a = (req.query_param_view("a") ! "").to_int() ! 0
+    let b = (req.query_param_view("b") ! "").to_int() ! 0
     let sum = a + b
-    if req.method.equals("POST") : sum += trim_ascii_ws(req.body).to_int() !? 0
+    if req.method.equals("POST") : sum += trim_ascii_ws(req.body).to_int() ! 0
     resp_buf.clear()
     resp_buf.write_int_ascii(sum)
     ctx.res.send(resp_buf, 200, "text/plain")

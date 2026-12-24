@@ -62,6 +62,35 @@ class RulebookTests(unittest.TestCase):
                 # the box is the rules; the contract does not repeat it
                 self.assertNotIn("**Standard:**", contract)
 
+    def test_a_tuned_line_never_loosens_the_implementation(self):
+        # tuned is configuration only (frameworks/tuned.md): its line of a box says that the code is
+        # Standard's, or is Standard's line itself
+        as_standard = re.compile(r"^The implementation is Standard's|implemented as Standard requires")
+        # the four services as Standard has them, and a route nothing is tuned on
+        in_their_own_words = {"production-stack", "spec"}
+        for profile in self.book["profiles"] + [self.book["spec"]]:
+            with self.subTest(profile=profile["id"]):
+                standard, tuned = profile["rules"]["standard"], profile["rules"]["tuned"]
+                if tuned != standard and profile["id"] not in in_their_own_words:
+                    self.assertRegex(tuned, as_standard)
+
+    def test_what_makes_a_framework_is_citable(self):
+        ids = {rule["id"] for page in self.book["pages"] for rule in page["rules"]}
+        for anchor in ("http-work", "tls-and-quic", "json", "the-framework-as-published", "coverage", "tiers", "completeness", "mode"):
+            self.assertIn(f"frameworks#{anchor}", ids)
+
+    def test_the_api_specs_link_to_the_rules_and_copy_none(self):
+        # a copy drifts: the specs allowed any JSON library and custom frame parsers after the boxes did not
+        for name in ("openapi.json", "openapi-gateway.json", "asyncapi.json"):
+            text = (ROOT / "site" / "static" / name).read_text(encoding="utf-8")
+            with self.subTest(spec=name):
+                self.assertEqual(re.findall(r"\*\*(?:Standard|Tuned|Engine|Infrastructure):", text), [])
+                self.assertIn("/implementation/)", text)
+
+    def test_a_hackathon_entry_has_rules_of_its_own(self):
+        self.assertEqual(self.book["hackathon"], {"test": "htcpcp", "url": g.SITE + "/hackathon/llms.txt"})
+        self.assertNotIn("htcpcp", {p["id"] for p in self.book["profiles"]})
+
     def test_every_binding_rule_opens_with_its_rule(self):
         # the sentence a rule section opens with is its line in an entry's checklist (Review.cs): a
         # whole sentence, not the colon before a list, and short enough to scan

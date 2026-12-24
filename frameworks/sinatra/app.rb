@@ -25,7 +25,7 @@ end
 
 class App < Sinatra::Base
   configure do
-    set :server, :puma
+    set :server, :falcon
     set :logging, nil
     set :show_exceptions, false
 
@@ -74,7 +74,6 @@ class App < Sinatra::Base
   # Rack serves this on a worker, so the wait holds one. That is what the profile is measuring
   # for a synchronous stack, so it is not worked around.
   get '/delay/:ms' do
-    env["puma.mark_as_io_bound"].call
     ms = params['ms'].to_i
     sleep(ms / 1000.0) if ms > 0
     render_plain ms.to_s
@@ -114,7 +113,7 @@ class App < Sinatra::Base
 
   post '/echo' do
     headers 'content-type' => 'application/octet-stream'
-    request.body.read || ''
+    request.body&.read.to_s
   end
 
   get '/async-db' do
@@ -281,6 +280,6 @@ class App < Sinatra::Base
   end
 
   def self.pool_size
-    ENV.fetch('MAX_THREADS', 4).to_i
+    ENV.fetch('THREADS', 1).to_i
   end
 end

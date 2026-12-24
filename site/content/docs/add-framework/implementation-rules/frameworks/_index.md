@@ -6,15 +6,37 @@ weight: 1
 rules: framework
 ---
 
-Framework entries are servers applications are written against that do the application's HTTP work for it. Two things make one, and two conditions follow:
+Framework entries are servers applications are written against that do the application's HTTP work for it. The next four sections say what makes one, in every tier and mode.
+
+## HTTP work
+
+A framework implements HTTP itself and does the application's HTTP work - routing, request parsing and response building - and a server that leaves any of the three to the application is an engine.
 
 > **It implements HTTP itself** - parse the request line, headers and body, frame the response, and handle keep-alive, chunked bodies and fragmented reads correctly. It must pass the validation suite on its own, not by leaning on something in front of it. The application server a framework is deployed on counts as its own - gunicorn and uvicorn for Python frameworks, Puma for Rails - as long as nothing else stands in front of it, apart from the proxy the gateway profiles require.
 
 > **It does the application's HTTP work** - it routes each request to its handler, hands the handler the request already parsed, and frames the response from the status, headers and body the handler gives it rather than from bytes the handler writes. A server that leaves any of the three to the application is an [engine](/docs/add-framework/implementation-rules/engine/), however many applications are written against it, and so is a low-level server library. A runtime's built-in server (`node:http`, `Deno.serve`, `Bun.serve`, Go's `net/http`) is an engine whatever routing it offers.
 
-A framework entry also serializes JSON with a JSON library, and runs TLS on an established TLS library (OpenSSL, BoringSSL, rustls, SChannel, JSSE, Go's crypto/tls and the like): the library does the handshake, and the records are protected by the library or by the kernel (kTLS). Handing the kernel record keys derived from the library's traffic secret is fine. Over QUIC the handshake is the library's and the packets are the QUIC implementation's - the framework's own or one it builds on. A record layer of the server's own - even one that calls the library's ciphers - is TLS of its own, and JSON written for the entry - code in its own directory rather than a published library - is JSON of its own: either makes the entry an engine. The entry uses the framework that way, in every tier and mode: its handlers get the request parsed by the framework and give back a status, headers and body for the framework to frame, and the framework is a published one - not a fork made for the entry. Nothing in the framework is shaped to the benchmark either: a path written for the benchmark's requests - keyed on its routes, headers or payloads - is the same whether it sits in the entry or in the framework.
+The entry uses the framework that way: its handlers get the request parsed by the framework and give back a status, headers and body for the framework to frame.
 
 How fully the framework does that work is graded rather than gated. Routing with path parameters, a middleware pipeline, a request handed over whole - parameters, headers, a body buffered or streamed - and a response declared rather than assembled are the four [completeness](/docs/scoring/completeness/) axes, and each one the framework leaves to you takes 2.5% off its composite.
+
+## TLS and QUIC
+
+TLS comes from an established TLS library, over TCP and over QUIC alike: the library does the handshake, and a framework with a handshake or a record layer of its own is an engine.
+
+- An established library is one used well beyond the framework: OpenSSL, BoringSSL, rustls, SChannel, JSSE, Go's crypto/tls and the like.
+- Over TCP the records are protected by the library or by the kernel (kTLS). Handing the kernel record keys derived from the library's traffic secret is fine.
+- Over QUIC the packets are the QUIC implementation's - the framework's own or one it builds on - and the handshake they carry is still the library's, through the interface it has for QUIC: OpenSSL 3.5's `SSL_set_quic_tls_cbs`, BoringSSL's `SSL_set_quic_method`, Go's `tls.QUICConn`.
+
+A record layer of the server's own is TLS of its own even when it calls the library's ciphers. It makes no difference where the code sits: in the entry, in the framework, or in a library the framework's authors ship.
+
+## JSON
+
+JSON is read and written by a published JSON library: JSON written for the entry - code in its own directory - makes the entry an engine. [Standard](standard/#use-standard-libraries-and-drivers) says which libraries count.
+
+## The framework as published
+
+The framework is a published one, used as it is published: no fork made for the entry, and nothing in it shaped to the benchmark. A path written for the benchmark's requests - keyed on its routes, headers or payloads - is the same whether it sits in the entry or in the framework.
 
 ## Coverage
 

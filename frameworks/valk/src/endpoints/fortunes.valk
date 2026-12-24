@@ -38,9 +38,9 @@ fn render_fortunes(ctx: &RouteCtx, list: Array[Fortune]) {
 }
 
 + fn fortunes(ctx: &RouteCtx) {
-    let query = db_pool().start(STMT_FORTUNES) !? null
+    let query = db_pool().start(STMT_FORTUNES) ! null
     if isset(query) {
-        let result = query.run() !? null
+        let result = query.run() ! null
         if isset(result) {
             defer result.release()
             let list = fortune_list

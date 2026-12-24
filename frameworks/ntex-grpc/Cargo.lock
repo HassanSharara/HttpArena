@@ -181,9 +181,9 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cc"
-version = "1.14.0"
+version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9"
+checksum = "6bcc41d6ea6a5a81790848dd0b869637a838ca83a3947105d9d9e415cb25f915"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -502,9 +502,9 @@ dependencies = [
 
 [[package]]
 name = "generator"
-version = "0.8.14"
+version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f4c75492d92a9ef4d26223a3d35070a9a652e5ad0c8bec7af0fdea63797c344"
+checksum = "9fea034181078c31c063a33da129bf8e36b8f9fbcf1441f5136e9c627a4c99a4"
 dependencies = [
  "libc",
  "log",
@@ -602,9 +602,9 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "httpdate"
-version = "1.0.3"
+version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
+checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
 
 [[package]]
 name = "instant"
@@ -640,9 +640,9 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libmimalloc-sys"
@@ -780,9 +780,9 @@ dependencies = [
 
 [[package]]
 name = "ntex"
-version = "4.13.0"
+version = "4.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62c190338e3fe587993e6845fef9360d6a0d654e65929b1d06f6ef0f19050f5d"
+checksum = "39075098362aab90eeecf4e3a041a92ff272f78b502e63ecfda85391a02afd73"
 dependencies = [
  "atoi_simd",
  "base64 0.23.1",
@@ -829,9 +829,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-bytes"
-version = "1.16.4"
+version = "1.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "700c194ad4b23e6a920be0a6b78eea962aa53761f08368ee8b05faec84b1caba"
+checksum = "d45eb65dd12b423b6aa05c6523921a278805df647b6d2eeaa65de73fee272948"
 dependencies = [
  "bytes",
  "serde",
@@ -908,9 +908,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-h2"
-version = "4.7.2"
+version = "4.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d723ab0bd6ae2aa2997c3c1d779c02725fe589b818e966380bc5b90bfe616fff"
+checksum = "d38892ae9c6f391083aa8f3d33244cb57db6807b16b63ac1d835c2ce088d61b9"
 dependencies = [
  "bitflags",
  "fastrand",
@@ -948,18 +948,18 @@ dependencies = [
 
 [[package]]
 name = "ntex-httparse"
-version = "2.4.2"
+version = "2.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97cb46332c754436d816a71b875d6e4b85c5c5335b062bbc51e76528289e8196"
+checksum = "1284cc52c7ffe8546f9cc7ba558634d31b04ad4793f0b03ac89a16f936392d1a"
 dependencies = [
  "simdutf8",
 ]
 
 [[package]]
 name = "ntex-io"
-version = "4.10.3"
+version = "4.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "267075b9c3e1f1f43be325a3d0f9e620091e70da7b92a46d900389d452f3658c"
+checksum = "ab897ba03f63793a9306975c014bcf175e70b996edffb8ca70bea6e5cabcca2c"
 dependencies = [
  "bitflags",
  "log",
@@ -997,9 +997,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-net"
-version = "4.14.2"
+version = "4.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5966ec339e0333e385e6fbbcf57778a6faac775078993fabb96d32a707e36046"
+checksum = "dd2ac05056fbf8839e41e5b97b2938a7d9de11bd0c7df595b1d6faff78ae1d14"
 dependencies = [
  "bitflags",
  "cfg-if",
@@ -1050,9 +1050,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-rt"
-version = "4.12.0"
+version = "4.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe6ccd3874e761df42c28f195a6385a7bd9634c3109598c20c4cede86a5e130e"
+checksum = "fc91d05a264987a6ba26a26555f0abab40494d01c2d12c2b82711850f73c1484"
 dependencies = [
  "async-channel",
  "atomic-waker",
@@ -1077,9 +1077,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-server"
-version = "4.8.1"
+version = "4.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11b6aed5ef0cc1a6bcc2bba06c9b7beec132038c2d9f343266e35915e88e4369"
+checksum = "e3139cd71ebbaa9ac3f6ee5a396a8d7f4acd1a76fd73f76fff837ec9ad9beb59"
 dependencies = [
  "async-channel",
  "event-listener",
@@ -1113,9 +1113,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-tls"
-version = "4.12.1"
+version = "4.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b899dc705ecb4dade72bcf638c41be25ec128453376153d59c599bccbba5ff6e"
+checksum = "a2ce8188301a93409560bd9b61882d5cfc62e7ccb62851b25e586041bbad794d"
 dependencies = [
  "base64 0.23.1",
  "hex",
@@ -1688,9 +1688,9 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "socket2"
@@ -1802,9 +1802,9 @@ dependencies = [
 
 [[package]]
 name = "tracing"
-version = "0.1.44"
+version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
+checksum = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77"
 dependencies = [
  "pin-project-lite",
  "tracing-core",
@@ -1832,9 +1832,9 @@ dependencies = [
 
 [[package]]
 name = "tracing-subscriber"
-version = "0.3.23"
+version = "0.3.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb7f578e5945fb242538965c2d0b04418d38ec25c79d160cd279bf0731c8d319"
+checksum = "9e98ad6ef3fc67ef03a0d0907ced80cb96de58862a9bcca4cb7b97405178c213"
 dependencies = [
  "matchers",
  "nu-ansi-term",

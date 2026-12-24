@@ -35,7 +35,7 @@ option(ENABLE_VCPKG "Use vcpkg toolchain" OFF)
 option(ENABLE_VIEWSO "Enable view-template .so loading (dlopen/LoadLibrary)" OFF)
 option(ENABLE_MODELSO "Enable controller .so loading (dlopen/LoadLibrary)" OFF)
 option(ENABLE_GD "Enable GD graphics and QR" OFF)
-option(ENABLE_BENCHMARK "Enable benchmarks" ON)
+option(ENABLE_BENCHMARK "Enable benchmarks" OFF)
 option(ENABLE_OFFICE "Enable pzexcel pzword support" OFF)
 option(ENABLE_IMAGE "Enable image support" OFF)
 option(ENABLE_PDF "Enable pz::webpdf support" OFF)
@@ -62,6 +62,7 @@ option(ENABLE_TESTS "Build test executables in tests/" OFF)
 # Applies only to the paozhu target; asio is header-only, so nothing extra is compiled for it.
 option(ENABLE_TSAN "Build paozhu with ThreadSanitizer (needs a non-Debug CMAKE_BUILD_TYPE)" OFF)
 option(ENABLE_UBSAN "Build paozhu with UndefinedBehaviorSanitizer" OFF)
+option(ENABLE_LTO "Enable Link Time Optimization (Release builds only, conflicts with sanitizers)" ON)
 if(ENABLE_TSAN AND ENABLE_UBSAN)
   message(FATAL_ERROR "ENABLE_TSAN and ENABLE_UBSAN are mutually exclusive")
 endif()
@@ -422,6 +423,24 @@ endif()
 if(ENABLE_UBSAN)
   target_compile_options(paozhu PRIVATE -g -fsanitize=undefined -fno-omit-frame-pointer)
   target_link_options(paozhu PRIVATE -fsanitize=undefined)
+endif()
+
+# LTO — Release only, skips sanitizer builds (ASan/TSan/UBSan poison linker)
+# Applies only to the paozhu runtime target; paozhu_cli stays at default build.
+if(ENABLE_LTO)
+  if(ENABLE_TSAN OR ENABLE_UBSAN)
+    message(WARNING "ENABLE_LTO is ON but sanitizers are active — skipping LTO on paozhu")
+  elseif(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(WARNING "ENABLE_LTO is ON but CMAKE_BUILD_TYPE is not Release — skipping LTO on paozhu")
+  else()
+    set_target_properties(paozhu PROPERTIES
+      INTERPROCEDURAL_OPTIMIZATION_RELEASE ON
+    )
+    # GCC gold plugin picks up LTO code; =auto lets parallel ld use all cores.
+    target_compile_options(paozhu PRIVATE $<$<CXX_COMPILER_ID:GNU>:-flto=auto>)
+    target_link_options(paozhu PRIVATE $<$<CXX_COMPILER_ID:GNU>:-flto=auto -fuse-linker-plugin>)
+    message(STATUS "ENABLE_LTO=ON: paozhu Release built with Link Time Optimization")
+  endif()
 endif()
 
 target_compile_definitions(paozhu PRIVATE

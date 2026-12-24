@@ -14,18 +14,21 @@
   "repo": "https://github.com/MDA2AV/ktor",
   "enabled": true,
   "tests": [
-    "baseline",
-    "limited-conn",
-    "latency-1m",
-    "latency-10k",
+    "8gbit",
     "async",
+    "baseline",
+    "connections-1m",
+    "echo-ws",
+    "echo-ws-pipeline",
     "json-comp",
     "json-tls",
-    "8gbit",
-    "echo-ws",
-    "echo-ws-pipeline"
+    "latency-10k",
+    "latency-1m",
+    "limited-conn",
+    "uneven-con"
   ],
   "maintainers": [
-    "MDA2AV"
+    "MDA2AV",
+    "bjhham"
   ]
 }

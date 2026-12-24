@@ -1,38 +1,34 @@
 #include "httppeer.h"
-#include "arena_static_cache.hpp"
-#include "arena_json.h"
+#include "static_mem_cache.hpp"
+#include "http_mime.h"
+#include "func.h"
+#include "types/arena_json.h"
 #include "json_reflect_headers.h"
+#include "types/arena_json_view.h"
 
 #include <asio/steady_timer.hpp>
 #include <asio/this_coro.hpp>
 #include <asio/use_awaitable.hpp>
 
-#include <sys/stat.h>
-
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
 
-// HttpArena handlers for the paozhu clean scaffold.
-//
-// Routes are picked up by paozhu_pre at build time: every //@urlpath(...)
-// annotation registers the function that follows it. Path parameters must be
-// the last segment, so /json/:count, /static/:filename and /delay/:ms are
-// registered as the fixed prefixes /json, /static and /delay with a
-// parameter-name table.
 namespace
 {
 
-// /data/dataset.json, read once at startup with json_decode: paozhu's JSON
-// reflection, generated from libs/types/arena_json.h.
 std::vector<http::arena_item_t> load_dataset()
 {
-    std::ifstream in("/data/dataset.json", std::ios::binary);
+    // macOS 压测根目录只读：ARENA_DATASET 指路，缺省仍走容器内 /data 路径。
+    const char *env = std::getenv("ARENA_DATASET");
+    std::ifstream in(env && *env ? env : "/data/dataset.json", std::ios::binary);
     if (!in)
     {
         return {};
@@ -44,10 +40,17 @@ std::vector<http::arena_item_t> load_dataset()
     return items;
 }
 
-const std::vector<http::arena_item_t> &dataset()
+// 全局一次解析 dataset.json，每个 worker 线程启动时拷贝一份独立副本。
+// handler 内原地写 total（per-request，线程独占无竞争），指针直接入 rows。
+static const std::vector<http::arena_item_t> &global_dataset()
 {
-    // Function-local static: initialized once, thread-safe under C++11+.
     static const std::vector<http::arena_item_t> items = load_dataset();
+    return items;
+}
+
+std::vector<http::arena_item_t> &dataset()
+{
+    thread_local std::vector<http::arena_item_t> items = global_dataset();
     return items;
 }
 
@@ -93,69 +96,19 @@ std::string raw_body(const std::shared_ptr<http::httppeer> &peer)
     return body;
 }
 
-const char *mime_of(const std::string &filename)
-{
-    const std::size_t dot = filename.rfind('.');
-    if (dot == std::string::npos)
-    {
-        return "application/octet-stream";
-    }
-    const std::string ext = filename.substr(dot + 1);
-    if (ext == "css")  return "text/css";
-    if (ext == "js")   return "application/javascript";
-    if (ext == "html") return "text/html";
-    if (ext == "json") return "application/json";
-    if (ext == "svg")  return "image/svg+xml";
-    if (ext == "webp") return "image/webp";
-    if (ext == "woff2") return "font/woff2";
-    return "application/octet-stream";
-}
-
-bool safe_filename(const std::string &name)
-{
-    if (name.empty() || name.size() > 128 || name.find("..") != std::string::npos)
-    {
-        return false;
-    }
-    for (char c : name)
-    {
-        const bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                             (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_';
-        if (!allowed)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool read_whole_file(const std::string &path, std::string &body)
-{
-    const auto blob = http::arena::load_static_file(path);
-    if (!blob)
-    {
-        return false;
-    }
-    body = blob->content;
-    return true;
-}
-
-// 只有文本类型存在预压缩变体（与压测脚本的预压缩范围一致）。
-static bool is_compressible_ext(const std::string &filename)
-{
-    const std::size_t dot = filename.rfind('.');
-    if (dot == std::string::npos)
-    {
-        return false;
-    }
-    const std::string ext = filename.substr(dot + 1);
-    return ext == "css" || ext == "js" || ext == "html" || ext == "json" || ext == "svg";
-}
-
 }  // namespace
 
 namespace http
 {
+
+//@urlpath(null,parse)
+asio::awaitable<std::string> arena_parse(std::shared_ptr<httppeer> peer)
+{
+    peer->status(200);
+    peer->type("text/plain");
+    peer->output = "ok";
+    co_return "";
+}
 
 //@urlpath(null,pipeline)
 asio::awaitable<std::string> arena_pipeline(std::shared_ptr<httppeer> peer)
@@ -263,12 +216,108 @@ asio::awaitable<std::string> arena_baseline2(std::shared_ptr<httppeer> peer)
     peer->output = std::to_string(sum);
     co_return "";
 }
+// Reverse every array in the document and rotate each right by k places.
+// Arrays of <2 elements stay unchanged. Objects keep their key order (free).
+void rotate_arrays_recursive(obj_val &v, long long k)
+{
+    if (v.is_array())
+    {
+        auto &arr = v.as_array();
+        const std::size_t n = arr.size();
+        if (n >= 2)
+        {
+            // 与 ntex 完全同算法：split_at(k%n) + 左右两段各自 reverse
+            const std::size_t shift = static_cast<std::size_t>(k % static_cast<long long>(n));
+            std::reverse(arr.begin(), arr.begin() + shift);
+            std::reverse(arr.begin() + shift, arr.end());
+        }
+        for (auto &elem : arr)
+            rotate_arrays_recursive(elem, k);
+    }
+    else if (v.is_object())
+    {
+        auto &obj = v.as_object();
+        for (auto &kv : obj)
+            rotate_arrays_recursive(kv.second, k);
+    }
+    else if (v.is_double_zero())
+    {
+        // 0.0 / -0.0 → 整数 0，保持最小表示
+        v = 0LL;
+    }
+}
 
-//@urlpath(null,json/:count)
+// Unified /json route handling both HttpArena round-trip and techempower dataset.
+// paozhu_pre strips /:count from json/:count, so both registrations collapse to
+// the same /json key; keep one handler and dispatch by method + path.
+//
+//   POST /json?k=<k>  → HttpArena round-trip: framework auto-parses body into
+//                        peer->json, reverse every array at every depth, rotate
+//                        each right by k, serialize back.
+//   GET  /json/<count>?m=<m>  → techempower: slice the static dataset by count
+//                        (pathinfos[1]), compute total = price * qty * m.
+//@urlpath(null,json)
 asio::awaitable<std::string> arena_json(std::shared_ptr<httppeer> peer)
 {
-    const std::vector<arena_item_t> &items = dataset();
-    const long long count      = peer->get["count"].to_int();
+    // ── Dispatch by path: no count segment → HttpArena round-trip ────
+    if (peer->pathinfos.size() == 1)
+    {
+        // Framework 不再自动 parse json，handler 自己从 raw content 解析。
+        // Framework skips json parse; handler does from raw body.
+        if (peer->rawcontent.empty())
+        {
+            peer->status(400);
+            peer->type("application/json");
+            peer->output = "{}";
+            co_return "";
+        }
+        const long long k = peer->get["k"].to_int();
+
+       
+        try { peer->json.from_json(peer->rawcontent); }
+        catch (...)
+        {
+            peer->status(400);
+            peer->type("application/json");
+            peer->output = "{}";
+            co_return "";
+        }
+
+        // 根节点必须是 object 或 array（HttpArena /json 契约）
+        if (!peer->json.is_object() && !peer->json.is_array())
+        {
+            peer->status(400);
+            peer->type("application/json");
+            peer->output = "{}";
+            co_return "";
+        }
+
+        rotate_arrays_recursive(peer->json, k);
+
+        peer->type("application/json");
+        peer->output.clear();
+        peer->output.reserve(peer->rawcontent.size());
+        peer->json.to_json_uncode(peer->output);
+        co_return "";
+    }
+
+    // ── GET (or other): techempower dataset by count from path segment ───
+    auto &items = dataset();
+    // pathinfos = ["json", "50"] for GET /json/50; segment [1] holds the count.
+    long long count = 0;
+    if (peer->pathinfos.size() >= 2)
+    {
+        const std::string_view seg = peer->pathinfos[1];
+        for (char c : seg)
+        {
+            if (c < '0' || c > '9')
+            {
+                count = 0;
+                break;
+            }
+            count = count * 10 + (c - '0');
+        }
+    }
     const obj_val &g           = peer->get;
     const long long multiplier = g["m"].is_null() ? 1 : g["m"].to_int();
 
@@ -279,87 +328,35 @@ asio::awaitable<std::string> arena_json(std::shared_ptr<httppeer> peer)
         peer->output = "{}";
         co_return "";
     }
-    // The first `count` items with their total, serialized per request by
-    // json_encode, paozhu's generated serializer.
-    arena_json_t body;
-    body.items.assign(items.begin(), items.begin() + count);
-    for (arena_item_t &item : body.items)
-    {
-        item.total = static_cast<int>(item.price * item.quantity * multiplier);
-    }
-    body.count   = static_cast<int>(count);
-    peer->output = json_encode(body);
-    co_return "";
-}
 
-//@urlpath(null,static/:filename)
-asio::awaitable<std::string> arena_static(std::shared_ptr<httppeer> peer)
-{
-    const std::string filename = peer->get["filename"].to_string();
-    if (!safe_filename(filename))
+    // thread-local response struct: each worker thread owns its own copy,
+    // pointers point directly into thread_local dataset items.
+    thread_local http::arena_response_out_t rows;
+    rows.items.clear();
+    rows.items.reserve(static_cast<std::size_t>(count));
+    rows.count = static_cast<int>(count);
+    for (long long i = 0; i < count; ++i)
     {
-        peer->status(404);
-        peer->type("text/plain");
-        peer->output = "Not Found";
-        co_return "";
+        auto &b = items[static_cast<std::size_t>(i)];
+        b.total = static_cast<long long>(b.price) * b.quantity * multiplier;
+        rows.items.emplace_back(&b);
     }
 
-    // 线程私有内容缓存；命中后仍用一次 stat 校验 mtime/size，文件变化即时生效。
-    // 原始文件必须存在，再按客户端偏好 br → gz → 源文件依次尝试。
-    const std::string base = "/data/static/" + filename;
-    struct stat base_stat {};
-    if (::stat(base.c_str(), &base_stat) != 0 || (base_stat.st_mode & S_IFREG) == 0)
-    {
-        peer->status(404);
-        peer->type("text/plain");
-        peer->output = "Not Found";
-        co_return "";
-    }
+    // 压缩交给框架动态收口（http1loop / http2_compress_output）：
+    // br 走 PAOZHU_BROTLI_DYNAMIC_QUALITY 档，gzip 走 Z_DEFAULT_COMPRESSION，
+    // content_type 已在 application/json 白名单内，>100 字节自动压并置 peer->compress。
+    http::json_encode(peer->output, rows, false);
 
-    unsigned char enc   = 0;
-    bool served         = false;
-    if (is_compressible_ext(filename))
-    {
-        if (peer->state.br && read_whole_file(base + ".br", peer->output))
-        {
-            enc    = 2;
-            served = true;
-        }
-        if (!served && peer->state.gzip && read_whole_file(base + ".gz", peer->output))
-        {
-            enc    = 1;
-            served = true;
-        }
-    }
-    if (!served && read_whole_file(base, peer->output))
-    {
-        served = true;
-    }
-    if (!served)
-    {
-        peer->status(404);
-        peer->type("text/plain");
-        peer->output = "Not Found";
-        co_return "";
-    }
-    peer->type(mime_of(filename));
-    peer->compress = enc;
-    peer->length(peer->output.size());
     co_return "";
 }
 
 //@urlpath(null,delay/:ms)
 asio::awaitable<std::string> arena_delay(std::shared_ptr<httppeer> peer)
 {
-    // Echo the raw path parameter: /delay/0 must answer "0", not a default.
-    const std::string text = peer->get["ms"].to_string();
-    char *end              = nullptr;
-    const long long asked  = std::strtoll(text.c_str(), &end, 10);
-    long long ms           = (end == text.c_str() || asked < 0) ? 0 : asked;
-    if (ms > 5000)
-    {
-        ms = 5000;
-    }
+    // /delay/:ms — 直接 obj_val::to_int()，不用先 to_string 再 strtoll。
+    long long ms = peer->get["ms"].to_int();
+    if (ms < 0) ms = 0;
+    if (ms > 5000) ms = 5000;
 
     // One timer per request, suspended on the coroutine's own executor. The
     // async profile holds 32K connections, so a blocking sleep here would
@@ -373,7 +370,23 @@ asio::awaitable<std::string> arena_delay(std::shared_ptr<httppeer> peer)
     }
 
     peer->type("text/plain");
-    peer->output = text;
+    peer->output = peer->get["ms"].to_string();
+    co_return "";
+}
+
+// 目录预压缩入口：硬编码 /data/static（与 server.conf wwwpath 对齐），
+// 递归扫描源旁 .br/.gz 优先、没有则进程内现压 gzip + brotli，
+// 结果只落 temp/statichtml L2，不挂 L1 内存缓存。
+// 典型用法：部署后手动 POST /try_compressed，把静态资源 L2 先铺好再放流量。
+// Pre-compress /data/static: prefer source-side siblings, compress in-process
+// as fallback. Results land only in L2 disk cache, no L1 memory.
+//@urlpath(null,try_compressed)
+asio::awaitable<std::string> arena_try_compressed(std::shared_ptr<httppeer> peer)
+{
+    peer->type("text/plain");
+    // see frameworks/actix/src/main.rs L401
+    const std::size_t n = http::try_compressed("/data/static");
+    peer->output = "try_compressed /data/static files=" + std::to_string(n);
     co_return "";
 }
 

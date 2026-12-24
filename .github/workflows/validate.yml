@@ -6,7 +6,7 @@ on:
       - 'frameworks/**'
       - 'scripts/validate.sh'
       - 'scripts/lib/spec.sh'
-      - 'scripts/validate-ws.py'
+      - 'scripts/validate-*.py'
       - '.github/workflows/validate.yml'
   workflow_dispatch:
     inputs:
@@ -74,7 +74,7 @@ jobs:
             fi
           else
             validator_changed=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
-              | grep -E '^(scripts/validate\.sh|scripts/lib/spec\.sh|scripts/validate-ws\.py|\.github/workflows/validate\.yml)$' || true)
+              | grep -E '^(scripts/validate\.sh|scripts/lib/spec\.sh|scripts/validate-[a-z]+\.py|\.github/workflows/validate\.yml)$' || true)
             if [ -n "$validator_changed" ]; then
               changed=$(all_entries)
               echo "the validator changed, so every enabled entry is covered"
@@ -116,6 +116,10 @@ jobs:
         framework: ${{ fromJson(needs.detect.outputs.frameworks) }}
     steps:
       - uses: actions/checkout@v5
+      # The bench host's caps (system_tune in scripts/lib/system.sh), so a QUIC
+      # server gets the socket buffer it asks for here as well.
+      - name: Raise the UDP socket buffer caps
+        run: sudo sysctl -w net.core.rmem_max=16777216 net.core.wmem_max=16777216
       - name: Validate ${{ matrix.framework }}
         run: ./scripts/validate.sh "${{ matrix.framework }}"
 

@@ -62,11 +62,7 @@ For the default (native) mode, install each tool the host binary. If anything is
   cd gcannon && make && sudo cp gcannon /usr/local/bin/
   ```
 
-- **h2load** - HTTP/2 and gRPC (unary) generator from the nghttp2 project.
-
-  ```bash
-  sudo apt install nghttp2-client
-  ```
+- **h2load** - HTTP/2 and gRPC (unary) generator from the nghttp2 project, 1.69.0 or newer. The Ubuntu 24.04 and 26.04 packages are [too old](/docs/load-generators/h2/h2load/#installation); if neither `h2load` nor `h2load-h3` on the `PATH` is new enough, `benchmark.sh` builds and uses the `h2load:1.69.0` image from `docker/h2load.Dockerfile` automatically.
 
 - **h2load-h3** - HTTP/3 over QUIC. No official distro package; the docker image (`docker/h2load-h3.Dockerfile`) builds `quictls` + `nghttp3` + `ngtcp2` + `nghttp2 --enable-http3` from source. Easiest path: use `LOADGEN_DOCKER=true` for h3 profiles.
 

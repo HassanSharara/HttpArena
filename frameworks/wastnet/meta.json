@@ -19,6 +19,8 @@
     "latency-1m",
     "latency-10k",
     "limited-conn",
+    "uneven-con",
+    "json",
     "json-comp",
     "json-tls",
     "8gbit",

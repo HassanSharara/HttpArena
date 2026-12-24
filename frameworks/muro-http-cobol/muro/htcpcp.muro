@@ -1,0 +1,821 @@
+-- htcpcp.muro
+-- RFC 2324 rules for the HTTP Arena December Hackathon.
+-- reply takes one raw HTTP/1.1 request and returns the whole response.
+-- The host frames bytes on the socket. Status, additions, Safe, and the
+-- body are decided here.
+--
+-- A weight is an integer in millionths. An omitted q, q=1, and q=1.0 are
+-- 1000000. q=0.5 and q=0.50 are 500000. q=0.05 is 50000. Only q above 0
+-- is poured. Equal weights stay in request order (the sort swaps only
+-- when the earlier weight is strictly smaller).
+-- Up to 16 poured additions are kept. pot-0 answers 418 before the menu.
+
+data Dec : Type where
+  dec : Π (+ n : U64) → Π (+ out : Bytes) → Dec
+
+data Adds : Type where
+  adds :
+    Π (+ n : U64) →
+    Π (+ bad : WBool) →
+    Π (+ alc : WBool) →
+    Π (+ i0 : U64) →
+    Π (+ q0 : U64) →
+    Π (+ i1 : U64) →
+    Π (+ q1 : U64) →
+    Π (+ i2 : U64) →
+    Π (+ q2 : U64) →
+    Π (+ i3 : U64) →
+    Π (+ q3 : U64) →
+    Π (+ i4 : U64) →
+    Π (+ q4 : U64) →
+    Π (+ i5 : U64) →
+    Π (+ q5 : U64) →
+    Π (+ i6 : U64) →
+    Π (+ q6 : U64) →
+    Π (+ i7 : U64) →
+    Π (+ q7 : U64) →
+    Π (+ i8 : U64) →
+    Π (+ q8 : U64) →
+    Π (+ i9 : U64) →
+    Π (+ q9 : U64) →
+    Π (+ i10 : U64) →
+    Π (+ q10 : U64) →
+    Π (+ i11 : U64) →
+    Π (+ q11 : U64) →
+    Π (+ i12 : U64) →
+    Π (+ q12 : U64) →
+    Π (+ i13 : U64) →
+    Π (+ q13 : U64) →
+    Π (+ i14 : U64) →
+    Π (+ q14 : U64) →
+    Π (+ i15 : U64) →
+    Π (+ q15 : U64) →
+    Adds
+
+data Scan : Type where
+  scan : Π (+ type-ok : WBool) → Π (+ cup : Adds) → Π (+ body : Slice) → Scan
+
+data QStep : Type where
+  q-go : Π (+ phase : U64) → Π (+ intv : U64) → Π (+ frac : U64) → Π (+ nd : U64) → QStep
+  q-stop : Π (+ q : U64) → QStep
+
+def dec-digit : run Π (+ d : U64) → Bytes :=
+  λ (+ d : U64) →
+    match (eqi d (toU64 0)) motive (λ _ → Bytes)
+      | wtrue => b"0"
+      | wfalse =>
+          (match (eqi d (toU64 1)) motive (λ _ → Bytes)
+            | wtrue => b"1"
+            | wfalse =>
+                (match (eqi d (toU64 2)) motive (λ _ → Bytes)
+                  | wtrue => b"2"
+                  | wfalse =>
+                      (match (eqi d (toU64 3)) motive (λ _ → Bytes)
+                        | wtrue => b"3"
+                        | wfalse =>
+                            (match (eqi d (toU64 4)) motive (λ _ → Bytes)
+                              | wtrue => b"4"
+                              | wfalse =>
+                                  (match (eqi d (toU64 5)) motive (λ _ → Bytes)
+                                    | wtrue => b"5"
+                                    | wfalse =>
+                                        (match (eqi d (toU64 6)) motive (λ _ → Bytes)
+                                          | wtrue => b"6"
+                                          | wfalse =>
+                                              (match (eqi d (toU64 7)) motive (λ _ → Bytes)
+                                                | wtrue => b"7"
+                                                | wfalse =>
+                                                    (match (eqi d (toU64 8)) motive (λ _ → Bytes)
+                                                      | wtrue => b"8"
+                                                      | wfalse => b"9"))))))))
+
+def dec-step : run Π (+ st : Dec) → Dec :=
+  λ (+ st : Dec) →
+    match st motive (λ _ → Dec)
+      | dec n out =>
+          (match (eqi n (toU64 0)) motive (λ _ → Dec)
+            | wtrue =>
+                (match (eqi (bytesLen out) (toU64 0)) motive (λ _ → Dec)
+                  | wtrue => dec (toU64 0) b"0"
+                  | wfalse => st)
+            | wfalse =>
+                (match (divi n (toU64 10)) motive (λ _ → Dec)
+                  | wsome q =>
+                      (match (remi n (toU64 10)) motive (λ _ → Dec)
+                        | wsome d => dec q (bytesCat (dec-digit d) out)
+                        | wnone => dec (toU64 0) b"0")
+                  | wnone => dec (toU64 0) b"0"))
+
+def show-u64 : run Π (+ n : U64) → Bytes :=
+  λ (+ n : U64) → show-out (dec-step (dec-step (dec-step (dec-step (dec-step (dec-step (dec-step (dec-step (dec n b"")))))))))
+
+def show-out : run Π (+ st : Dec) → Bytes :=
+  λ (+ st : Dec) →
+    match st motive (λ _ → Bytes)
+      | dec _ out => out
+
+def is-digit : run Π (+ b : U8) → WBool :=
+  λ (+ b : U8) →
+    match (lei (toU8 48) b) motive (λ _ → WBool)
+      | wtrue => lei b (toU8 57)
+      | wfalse => wfalse
+
+def digit-val : run Π (+ b : U8) → U64 :=
+  λ (+ b : U8) → asU64 (subi b (toU8 48))
+
+def is-ws : run Π (+ b : U8) → WBool :=
+  λ (+ b : U8) →
+    match (eqi b (toU8 32)) motive (λ _ → WBool)
+      | wtrue => wtrue
+      | wfalse =>
+          (match (eqi b (toU8 9)) motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => eqi b (toU8 13))
+
+def lower-u8 : run Π (+ b : U8) → U8 :=
+  λ (+ b : U8) →
+    match (lei (toU8 65) b) motive (λ _ → U8)
+      | wtrue =>
+          (match (lei b (toU8 90)) motive (λ _ → U8)
+            | wtrue => addi b (toU8 32)
+            | wfalse => b)
+      | wfalse => b
+
+def trim-left : run Π (fuel : Nat) → Π (+ s : Slice) → Slice :=
+  λ (fuel : Nat) → λ (+ s : Slice) →
+    match fuel motive (λ _ → Slice)
+      | 0 => s
+      | suc f1 =>
+          (match (sliceGet s (toU64 0)) motive (λ _ → Slice)
+            | wsome c =>
+                (match (is-ws c) motive (λ _ → Slice)
+                  | wtrue => trim-left f1 (slice s (toU64 1) (subi (sliceLen s) (toU64 1)))
+                  | wfalse => s)
+            | wnone => s)
+
+def trim-right : run Π (fuel : Nat) → Π (+ s : Slice) → Slice :=
+  λ (fuel : Nat) → λ (+ s : Slice) →
+    match fuel motive (λ _ → Slice)
+      | 0 => s
+      | suc f1 =>
+          (match (eqi (sliceLen s) (toU64 0)) motive (λ _ → Slice)
+            | wtrue => s
+            | wfalse =>
+                (match (sliceGet s (subi (sliceLen s) (toU64 1))) motive (λ _ → Slice)
+                  | wsome c =>
+                      (match (is-ws c) motive (λ _ → Slice)
+                        | wtrue => trim-right f1 (slice s (toU64 0) (subi (sliceLen s) (toU64 1)))
+                        | wfalse => s)
+                  | wnone => s))
+
+def trim : run Π (+ s : Slice) → Slice :=
+  λ (+ s : Slice) → trim-right (toNat (sliceLen s)) (trim-left (toNat (sliceLen s)) s)
+
+def eq-ci-from : run Π (fuel : Nat) → Π (+ a : Slice) → Π (+ b : Slice) → Π (+ i : U64) → WBool :=
+  λ (fuel : Nat) → λ (+ a : Slice) → λ (+ b : Slice) → λ (+ i : U64) →
+    match fuel motive (λ _ → WBool)
+      | 0 => wtrue
+      | suc f1 =>
+          (match (sliceGet a i) motive (λ _ → WBool)
+            | wsome ca =>
+                (match (sliceGet b i) motive (λ _ → WBool)
+                  | wsome cb =>
+                      (match (eqi (lower-u8 ca) (lower-u8 cb)) motive (λ _ → WBool)
+                        | wtrue => eq-ci-from f1 a b (addi i (toU64 1))
+                        | wfalse => wfalse)
+                  | wnone => wfalse)
+            | wnone => wfalse)
+
+def eq-ci : run Π (+ a : Slice) → Π (+ b : Slice) → WBool :=
+  λ (+ a : Slice) → λ (+ b : Slice) →
+    match (eqi (sliceLen a) (sliceLen b)) motive (λ _ → WBool)
+      | wtrue => eq-ci-from (toNat (sliceLen a)) a b (toU64 0)
+      | wfalse => wfalse
+
+def starts-with : run Π (+ s : Slice) → Π (+ p : Slice) → WBool :=
+  λ (+ s : Slice) → λ (+ p : Slice) →
+    match (lei (sliceLen p) (sliceLen s)) motive (λ _ → WBool)
+      | wtrue => sliceEq (slice s (toU64 0) (sliceLen p)) p
+      | wfalse => wfalse
+
+def scale-pad : run Π (+ nd : U64) → U64 :=
+  λ (+ nd : U64) →
+    (match (eqi nd (toU64 0)) motive (λ _ → U64)
+            | wtrue => toU64 1000000
+            | wfalse => (match (eqi nd (toU64 1)) motive (λ _ → U64)
+            | wtrue => toU64 100000
+            | wfalse => (match (eqi nd (toU64 2)) motive (λ _ → U64)
+            | wtrue => toU64 10000
+            | wfalse => (match (eqi nd (toU64 3)) motive (λ _ → U64)
+            | wtrue => toU64 1000
+            | wfalse => (match (eqi nd (toU64 4)) motive (λ _ → U64)
+            | wtrue => toU64 100
+            | wfalse => (match (eqi nd (toU64 5)) motive (λ _ → U64)
+            | wtrue => toU64 10
+            | wfalse => (match (eqi nd (toU64 6)) motive (λ _ → U64)
+            | wtrue => toU64 1
+            | wfalse => toU64 1)))))))
+
+def q-value : run Π (+ intv : U64) → Π (+ frac : U64) → Π (+ nd : U64) → U64 :=
+  λ (+ intv : U64) → λ (+ frac : U64) → λ (+ nd : U64) →
+    match (lti intv (toU64 10)) motive (λ _ → U64)
+      | wtrue => addi (muli intv (toU64 1000000)) (muli frac (scale-pad nd))
+      | wfalse => toU64 10000000
+
+def q-take : run Π (+ c : U8) → Π (+ phase : U64) → Π (+ intv : U64) → Π (+ frac : U64) → Π (+ nd : U64) → QStep :=
+  λ (+ c : U8) → λ (+ phase : U64) → λ (+ intv : U64) → λ (+ frac : U64) → λ (+ nd : U64) →
+    match (is-digit c) motive (λ _ → QStep)
+      | wtrue =>
+          (match (eqi phase (toU64 0)) motive (λ _ → QStep)
+            | wtrue =>
+                (match (lti intv (toU64 1000000)) motive (λ _ → QStep)
+                  | wtrue => q-go phase (addi (muli intv (toU64 10)) (digit-val c)) frac nd
+                  | wfalse => q-go phase intv frac nd)
+            | wfalse =>
+                (match (lti nd (toU64 6)) motive (λ _ → QStep)
+                  | wtrue => q-go phase intv (addi (muli frac (toU64 10)) (digit-val c)) (addi nd (toU64 1))
+                  | wfalse => q-go phase intv frac nd))
+      | wfalse =>
+          (match (eqi c (toU8 46)) motive (λ _ → QStep)
+            | wtrue =>
+                (match (eqi phase (toU64 0)) motive (λ _ → QStep)
+                  | wtrue => q-go (toU64 1) intv frac nd
+                  | wfalse => q-stop (q-value intv frac nd))
+            | wfalse => q-stop (q-value intv frac nd))
+
+def q-walk : run Π (fuel : Nat) → Π (+ s : Slice) → Π (+ i : U64) → Π (+ phase : U64) → Π (+ intv : U64) → Π (+ frac : U64) → Π (+ nd : U64) → U64 :=
+  λ (fuel : Nat) → λ (+ s : Slice) → λ (+ i : U64) → λ (+ phase : U64) → λ (+ intv : U64) → λ (+ frac : U64) → λ (+ nd : U64) →
+    match fuel motive (λ _ → U64)
+      | 0 => q-value intv frac nd
+      | suc f1 =>
+          (match (sliceGet s i) motive (λ _ → U64)
+            | wsome c =>
+                (match (q-take c phase intv frac nd) motive (λ _ → U64)
+                  | q-go phase1 intv1 frac1 nd1 => q-walk f1 s (addi i (toU64 1)) phase1 intv1 frac1 nd1
+                  | q-stop q => q)
+            | wnone => q-value intv frac nd)
+
+def parse-q : run Π (+ s : Slice) → U64 :=
+  λ (+ s : Slice) → q-walk (toNat (sliceLen s)) s (toU64 0) (toU64 0) (toU64 0) (toU64 0) (toU64 0)
+
+def menu-index : run Π (+ s : Slice) → U64 :=
+  λ (+ s : Slice) →
+    (match (sliceEq s b"Cream") motive (λ _ → U64)
+            | wtrue => toU64 1
+            | wfalse => (match (sliceEq s b"Half-and-half") motive (λ _ → U64)
+            | wtrue => toU64 2
+            | wfalse => (match (sliceEq s b"Whole-milk") motive (λ _ → U64)
+            | wtrue => toU64 3
+            | wfalse => (match (sliceEq s b"Part-Skim") motive (λ _ → U64)
+            | wtrue => toU64 4
+            | wfalse => (match (sliceEq s b"Skim") motive (λ _ → U64)
+            | wtrue => toU64 5
+            | wfalse => (match (sliceEq s b"Non-Dairy") motive (λ _ → U64)
+            | wtrue => toU64 6
+            | wfalse => (match (sliceEq s b"Vanilla") motive (λ _ → U64)
+            | wtrue => toU64 7
+            | wfalse => (match (sliceEq s b"Almond") motive (λ _ → U64)
+            | wtrue => toU64 8
+            | wfalse => (match (sliceEq s b"Raspberry") motive (λ _ → U64)
+            | wtrue => toU64 9
+            | wfalse => (match (sliceEq s b"Chocolate") motive (λ _ → U64)
+            | wtrue => toU64 10
+            | wfalse => (match (sliceEq s b"Whisky") motive (λ _ → U64)
+            | wtrue => toU64 11
+            | wfalse => (match (sliceEq s b"Rum") motive (λ _ → U64)
+            | wtrue => toU64 12
+            | wfalse => (match (sliceEq s b"Kahlua") motive (λ _ → U64)
+            | wtrue => toU64 13
+            | wfalse => (match (sliceEq s b"Aquavit") motive (λ _ → U64)
+            | wtrue => toU64 14
+            | wfalse => toU64 0))))))))))))))
+
+def menu-name : run Π (+ id : U64) → Bytes :=
+  λ (+ id : U64) →
+    (match (eqi id (toU64 1)) motive (λ _ → Bytes)
+            | wtrue => b"Cream"
+            | wfalse => (match (eqi id (toU64 2)) motive (λ _ → Bytes)
+            | wtrue => b"Half-and-half"
+            | wfalse => (match (eqi id (toU64 3)) motive (λ _ → Bytes)
+            | wtrue => b"Whole-milk"
+            | wfalse => (match (eqi id (toU64 4)) motive (λ _ → Bytes)
+            | wtrue => b"Part-Skim"
+            | wfalse => (match (eqi id (toU64 5)) motive (λ _ → Bytes)
+            | wtrue => b"Skim"
+            | wfalse => (match (eqi id (toU64 6)) motive (λ _ → Bytes)
+            | wtrue => b"Non-Dairy"
+            | wfalse => (match (eqi id (toU64 7)) motive (λ _ → Bytes)
+            | wtrue => b"Vanilla"
+            | wfalse => (match (eqi id (toU64 8)) motive (λ _ → Bytes)
+            | wtrue => b"Almond"
+            | wfalse => (match (eqi id (toU64 9)) motive (λ _ → Bytes)
+            | wtrue => b"Raspberry"
+            | wfalse => (match (eqi id (toU64 10)) motive (λ _ → Bytes)
+            | wtrue => b"Chocolate"
+            | wfalse => (match (eqi id (toU64 11)) motive (λ _ → Bytes)
+            | wtrue => b"Whisky"
+            | wfalse => (match (eqi id (toU64 12)) motive (λ _ → Bytes)
+            | wtrue => b"Rum"
+            | wfalse => (match (eqi id (toU64 13)) motive (λ _ → Bytes)
+            | wtrue => b"Kahlua"
+            | wfalse => (match (eqi id (toU64 14)) motive (λ _ → Bytes)
+            | wtrue => b"Aquavit"
+            | wfalse => b""))))))))))))))
+
+def is-alcohol : run Π (+ id : U64) → WBool :=
+  λ (+ id : U64) →
+    match (lei (toU64 11) id) motive (λ _ → WBool)
+      | wtrue => lei id (toU64 14)
+      | wfalse => wfalse
+
+def scheme-ok : run Π (+ s : Slice) → WBool :=
+  λ (+ s : Slice) →
+    (match (sliceEq s b"koffie") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"q%C3%A6hv%C3%A6") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%D9%82%D9%87%D9%88%D8%A9") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"akeita") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"koffee") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"kahva") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"kafe") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"caf%C3%E8") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%E5%92%96%E5%95%A1") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"kava") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"k%C3%A1va") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"kaffe") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"coffee") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"kafo") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"kohv") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"kahvi") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%4Baffee") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%CE%BA%CE%B1%CF%86%CE%AD") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%E0%A4%95%E0%A5%8C%E0%A4%AB%E0%A5%80") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%E3%82%B3%E3%83%BC%E3%83%92%E3%83%BC") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%EC%BB%A4%ED%94%BC") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%D0%BA%D0%BE%D1%84%D0%B5") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => (match (sliceEq s b"%E0%B8%81%E0%B8%B2%E0%B9%81%E0%B8%9F") motive (λ _ → WBool)
+            | wtrue => wtrue
+            | wfalse => wfalse)))))))))))))))))))))))
+
+def adds-empty : run Adds :=
+  adds (toU64 0) wfalse wfalse
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+    (toU64 0) (toU64 0)
+
+def n-of : run Π (+ a : Adds) → U64 :=
+  λ (+ a : Adds) →
+    match a motive (λ _ → U64)
+      | adds n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => n
+
+def bad-of : run Π (+ a : Adds) → WBool :=
+  λ (+ a : Adds) →
+    match a motive (λ _ → WBool)
+      | adds _ bad _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => bad
+
+def alc-of : run Π (+ a : Adds) → WBool :=
+  λ (+ a : Adds) →
+    match a motive (λ _ → WBool)
+      | adds _ _ alc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => alc
+
+def put-slot : run Π (+ a : Adds) → Π (+ j : U64) → Π (+ id : U64) → Π (+ q : U64) → Π (+ n1 : U64) → Adds :=
+  λ (+ a : Adds) → λ (+ j : U64) → λ (+ id : U64) → λ (+ q : U64) → λ (+ n1 : U64) →
+    match a motive (λ _ → Adds)
+      | adds n bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15 =>
+          (match (eqi j (toU64 0)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc id q i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 1)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 id q i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 2)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 id q i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 3)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 id q i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 4)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 id q i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 5)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 id q i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 6)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 id q i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 7)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 id q i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 8)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 id q i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 9)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 id q i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 10)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 id q i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 11)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 id q i12 q12 i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 12)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 id q i13 q13 i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 13)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 id q i14 q14 i15 q15
+            | wfalse => (match (eqi j (toU64 14)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 id q i15 q15
+            | wfalse => (match (eqi j (toU64 15)) motive (λ _ → Adds)
+            | wtrue => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 id q
+            | wfalse => adds n1 bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15))))))))))))))))
+
+def i-at : run Π (+ a : Adds) → Π (+ j : U64) → U64 :=
+  λ (+ a : Adds) → λ (+ j : U64) →
+    match a motive (λ _ → U64)
+      | adds n bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15 =>
+          (match (eqi j (toU64 0)) motive (λ _ → U64)
+            | wtrue => i0
+            | wfalse => (match (eqi j (toU64 1)) motive (λ _ → U64)
+            | wtrue => i1
+            | wfalse => (match (eqi j (toU64 2)) motive (λ _ → U64)
+            | wtrue => i2
+            | wfalse => (match (eqi j (toU64 3)) motive (λ _ → U64)
+            | wtrue => i3
+            | wfalse => (match (eqi j (toU64 4)) motive (λ _ → U64)
+            | wtrue => i4
+            | wfalse => (match (eqi j (toU64 5)) motive (λ _ → U64)
+            | wtrue => i5
+            | wfalse => (match (eqi j (toU64 6)) motive (λ _ → U64)
+            | wtrue => i6
+            | wfalse => (match (eqi j (toU64 7)) motive (λ _ → U64)
+            | wtrue => i7
+            | wfalse => (match (eqi j (toU64 8)) motive (λ _ → U64)
+            | wtrue => i8
+            | wfalse => (match (eqi j (toU64 9)) motive (λ _ → U64)
+            | wtrue => i9
+            | wfalse => (match (eqi j (toU64 10)) motive (λ _ → U64)
+            | wtrue => i10
+            | wfalse => (match (eqi j (toU64 11)) motive (λ _ → U64)
+            | wtrue => i11
+            | wfalse => (match (eqi j (toU64 12)) motive (λ _ → U64)
+            | wtrue => i12
+            | wfalse => (match (eqi j (toU64 13)) motive (λ _ → U64)
+            | wtrue => i13
+            | wfalse => (match (eqi j (toU64 14)) motive (λ _ → U64)
+            | wtrue => i14
+            | wfalse => (match (eqi j (toU64 15)) motive (λ _ → U64)
+            | wtrue => i15
+            | wfalse => toU64 0))))))))))))))))
+
+def q-at : run Π (+ a : Adds) → Π (+ j : U64) → U64 :=
+  λ (+ a : Adds) → λ (+ j : U64) →
+    match a motive (λ _ → U64)
+      | adds n bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15 =>
+          (match (eqi j (toU64 0)) motive (λ _ → U64)
+            | wtrue => q0
+            | wfalse => (match (eqi j (toU64 1)) motive (λ _ → U64)
+            | wtrue => q1
+            | wfalse => (match (eqi j (toU64 2)) motive (λ _ → U64)
+            | wtrue => q2
+            | wfalse => (match (eqi j (toU64 3)) motive (λ _ → U64)
+            | wtrue => q3
+            | wfalse => (match (eqi j (toU64 4)) motive (λ _ → U64)
+            | wtrue => q4
+            | wfalse => (match (eqi j (toU64 5)) motive (λ _ → U64)
+            | wtrue => q5
+            | wfalse => (match (eqi j (toU64 6)) motive (λ _ → U64)
+            | wtrue => q6
+            | wfalse => (match (eqi j (toU64 7)) motive (λ _ → U64)
+            | wtrue => q7
+            | wfalse => (match (eqi j (toU64 8)) motive (λ _ → U64)
+            | wtrue => q8
+            | wfalse => (match (eqi j (toU64 9)) motive (λ _ → U64)
+            | wtrue => q9
+            | wfalse => (match (eqi j (toU64 10)) motive (λ _ → U64)
+            | wtrue => q10
+            | wfalse => (match (eqi j (toU64 11)) motive (λ _ → U64)
+            | wtrue => q11
+            | wfalse => (match (eqi j (toU64 12)) motive (λ _ → U64)
+            | wtrue => q12
+            | wfalse => (match (eqi j (toU64 13)) motive (λ _ → U64)
+            | wtrue => q13
+            | wfalse => (match (eqi j (toU64 14)) motive (λ _ → U64)
+            | wtrue => q14
+            | wfalse => (match (eqi j (toU64 15)) motive (λ _ → U64)
+            | wtrue => q15
+            | wfalse => toU64 0))))))))))))))))
+
+def mark-bad : run Π (+ a : Adds) → Adds :=
+  λ (+ a : Adds) →
+    match a motive (λ _ → Adds)
+      | adds n bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15 =>
+          adds n wtrue alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+
+def mark-alc : run Π (+ a : Adds) → Adds :=
+  λ (+ a : Adds) →
+    match a motive (λ _ → Adds)
+      | adds n bad alc i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15 =>
+          adds n bad wtrue i0 q0 i1 q1 i2 q2 i3 q3 i4 q4 i5 q5 i6 q6 i7 q7 i8 q8 i9 q9 i10 q10 i11 q11 i12 q12 i13 q13 i14 q14 i15 q15
+
+def with-alc : run Π (+ alc : WBool) → Π (+ a : Adds) → Adds :=
+  λ (+ alc : WBool) → λ (+ a : Adds) →
+    match alc motive (λ _ → Adds)
+      | wtrue => mark-alc a
+      | wfalse => a
+
+def push-at : run Π (+ id : U64) → Π (+ q : U64) → Π (+ alc : WBool) → Π (+ n : U64) → Π (+ a : Adds) → Adds :=
+  λ (+ id : U64) → λ (+ q : U64) → λ (+ alc : WBool) → λ (+ n : U64) → λ (+ a : Adds) →
+    match (lei (toU64 16) n) motive (λ _ → Adds)
+      | wtrue => a
+      | wfalse => put-slot (with-alc alc a) n id q (addi n (toU64 1))
+
+def push-new : run Π (+ id : U64) → Π (+ q : U64) → Π (+ alc : WBool) → Π (+ a : Adds) → Adds :=
+  λ (+ id : U64) → λ (+ q : U64) → λ (+ alc : WBool) → λ (+ a : Adds) →
+    push-at id q alc (n-of a) a
+
+def consider-id : run Π (+ id : U64) → Π (+ q : U64) → Π (+ a : Adds) → Adds :=
+  λ (+ id : U64) → λ (+ q : U64) → λ (+ a : Adds) →
+    match (eqi id (toU64 0)) motive (λ _ → Adds)
+      | wtrue => mark-bad a
+      | wfalse =>
+          (match (eqi q (toU64 0)) motive (λ _ → Adds)
+            | wtrue => a
+            | wfalse => push-new id q (is-alcohol id) a)
+
+def has-byte : run Π (+ s : Slice) → Π (+ c : U8) → WBool :=
+  λ (+ s : Slice) → λ (+ c : U8) →
+    match (eqi (sliceLen (sliceUntil s c)) (sliceLen s)) motive (λ _ → WBool)
+      | wtrue => wfalse
+      | wfalse => wtrue
+
+def apply-param : run Π (+ piece : Slice) → Π (+ q : U64) → U64 :=
+  λ (+ piece : Slice) → λ (+ q : U64) →
+    match (has-byte piece (toU8 61)) motive (λ _ → U64)
+      | wtrue =>
+          (match (eq-ci (trim (sliceUntil piece (toU8 61))) b"q") motive (λ _ → U64)
+            | wtrue => parse-q (trim (sliceAfter piece (toU8 61)))
+            | wfalse => q)
+      | wfalse => q
+
+def read-q : run Π (fuel : Nat) → Π (+ params : Slice) → Π (+ q : U64) → U64 :=
+  λ (fuel : Nat) → λ (+ params : Slice) → λ (+ q : U64) →
+    match fuel motive (λ _ → U64)
+      | 0 => q
+      | suc f1 =>
+          (match (eqi (sliceLen params) (toU64 0)) motive (λ _ → U64)
+            | wtrue => q
+            | wfalse => read-q f1 (sliceAfter params (toU8 59)) (apply-param (trim (sliceUntil params (toU8 59))) q))
+
+def consider : run Π (+ item : Slice) → Π (+ a : Adds) → Adds :=
+  λ (+ item : Slice) → λ (+ a : Adds) →
+    match (eqi (sliceLen item) (toU64 0)) motive (λ _ → Adds)
+      | wtrue => a
+      | wfalse => consider-id (menu-index (trim (sliceUntil item (toU8 59)))) (read-q (toNat (sliceLen item)) (sliceAfter item (toU8 59)) (toU64 1000000)) a
+
+def parse-adds : run Π (fuel : Nat) → Π (+ s : Slice) → Π (+ a : Adds) → Adds :=
+  λ (fuel : Nat) → λ (+ s : Slice) → λ (+ a : Adds) →
+    match fuel motive (λ _ → Adds)
+      | 0 => a
+      | suc f1 =>
+          (match (eqi (sliceLen s) (toU64 0)) motive (λ _ → Adds)
+            | wtrue => a
+            | wfalse => parse-adds f1 (sliceAfter s (toU8 44)) (consider (trim (sliceUntil s (toU8 44))) a))
+
+def maybe-swap : run Π (+ a : Adds) → Π (+ j : U64) → Adds :=
+  λ (+ a : Adds) → λ (+ j : U64) →
+    match (lti (q-at a j) (q-at a (addi j (toU64 1)))) motive (λ _ → Adds)
+      | wtrue => swap-at a j (n-of a) (i-at a j) (q-at a j) (i-at a (addi j (toU64 1))) (q-at a (addi j (toU64 1)))
+      | wfalse => a
+
+def swap-at : run Π (+ a : Adds) → Π (+ j : U64) → Π (+ n : U64) → Π (+ id0 : U64) → Π (+ q0 : U64) → Π (+ id1 : U64) → Π (+ q1 : U64) → Adds :=
+  λ (+ a : Adds) → λ (+ j : U64) → λ (+ n : U64) → λ (+ id0 : U64) → λ (+ q0 : U64) → λ (+ id1 : U64) → λ (+ q1 : U64) →
+    put-slot (put-slot a j id1 q1 n) (addi j (toU64 1)) id0 q0 n
+
+def bubble : run Π (fuel : Nat) → Π (+ j : U64) → Π (+ last : U64) → Π (+ a : Adds) → Adds :=
+  λ (fuel : Nat) → λ (+ j : U64) → λ (+ last : U64) → λ (+ a : Adds) →
+    match fuel motive (λ _ → Adds)
+      | 0 => a
+      | suc f1 =>
+          (match (lti j last) motive (λ _ → Adds)
+            | wtrue => bubble f1 (addi j (toU64 1)) last (maybe-swap a j)
+            | wfalse => a)
+
+def one-pass : run Π (+ a : Adds) → Adds :=
+  λ (+ a : Adds) → bubble (toNat (n-of a)) (toU64 0) (subi (n-of a) (toU64 1)) a
+
+def sort-all : run Π (fuel : Nat) → Π (+ a : Adds) → Adds :=
+  λ (fuel : Nat) → λ (+ a : Adds) →
+    match fuel motive (λ _ → Adds)
+      | 0 => a
+      | suc f1 =>
+          (match (lti (n-of a) (toU64 2)) motive (λ _ → Adds)
+            | wtrue => a
+            | wfalse => sort-all f1 (one-pass a))
+
+def append-name : run Π (+ acc : Bytes) → Π (+ name : Bytes) → Bytes :=
+  λ (+ acc : Bytes) → λ (+ name : Bytes) →
+    match (eqi (bytesLen acc) (toU64 0)) motive (λ _ → Bytes)
+      | wtrue => name
+      | wfalse => bytesCat (bytesCat acc b", ") name
+
+def join-from : run Π (fuel : Nat) → Π (+ a : Adds) → Π (+ i : U64) → Π (+ acc : Bytes) → Bytes :=
+  λ (fuel : Nat) → λ (+ a : Adds) → λ (+ i : U64) → λ (+ acc : Bytes) →
+    match fuel motive (λ _ → Bytes)
+      | 0 => acc
+      | suc f1 => join-from f1 a (addi i (toU64 1)) (append-name acc (menu-name (i-at a i)))
+
+def join-adds : run Π (+ a : Adds) → Bytes :=
+  λ (+ a : Adds) → join-from (toNat (n-of a)) a (toU64 0) b""
+
+def brew-text : run Π (+ a : Adds) → Bytes :=
+  λ (+ a : Adds) → brew-or-black (join-adds (sort-all (toNat (n-of a)) a))
+
+def brew-or-black : run Π (+ body : Bytes) → Bytes :=
+  λ (+ body : Bytes) →
+    match (eqi (bytesLen body) (toU64 0)) motive (λ _ → Bytes)
+      | wtrue => b"black"
+      | wfalse => body
+
+def with-length : run Π (+ lead : Bytes) → Π (+ body : Bytes) → Bytes :=
+  λ (+ lead : Bytes) → λ (+ body : Bytes) →
+    bytesCat (bytesCat (bytesCat lead (show-u64 (bytesLen body))) b"\r\n\r\n") body
+
+def safe-of : run Π (+ alc : WBool) → Bytes :=
+  λ (+ alc : WBool) →
+    match alc motive (λ _ → Bytes)
+      | wtrue => b"no"
+      | wfalse => b"if-user-awake"
+
+def ok-response : run Π (+ alc : WBool) → Π (+ body : Bytes) → Bytes :=
+  λ (+ alc : WBool) → λ (+ body : Bytes) →
+    with-length (bytesCat (bytesCat b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nSafe: " (safe-of alc)) b"\r\nContent-Length: ") body
+
+def not-acceptable : run Bytes :=
+  with-length b"HTTP/1.1 406 Not Acceptable\r\nContent-Type: text/plain\r\nContent-Length: " b"Cream, Half-and-half, Whole-milk, Part-Skim, Skim, Non-Dairy, Vanilla, Almond, Raspberry, Chocolate, Whisky, Rum, Kahlua, Aquavit"
+
+def teapot : run Bytes :=
+  with-length b"HTTP/1.1 418 I'm a teapot\r\nContent-Type: text/plain\r\nContent-Length: " b"short and stout"
+
+def bad-request : run Bytes :=
+  with-length b"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nContent-Length: " b"bad request"
+
+def type-matches : run Π (+ v : Slice) → WBool :=
+  λ (+ v : Slice) →
+    match (sliceEq v b"message/coffeepot") motive (λ _ → WBool)
+      | wtrue => wtrue
+      | wfalse => sliceEq v b"application/coffee-pot-command"
+
+def set-body : run Π (+ st : Scan) → Π (+ body : Slice) → Scan :=
+  λ (+ st : Scan) → λ (+ body : Slice) →
+    match st motive (λ _ → Scan)
+      | scan type-ok cup _ => scan type-ok cup body
+
+def add-header : run Π (+ value : Slice) → Π (+ st : Scan) → Scan :=
+  λ (+ value : Slice) → λ (+ st : Scan) →
+    match st motive (λ _ → Scan)
+      | scan type-ok cup body => scan type-ok (parse-adds (toNat (sliceLen value)) value cup) body
+
+def set-type : run Π (+ value : Slice) → Π (+ st : Scan) → Scan :=
+  λ (+ value : Slice) → λ (+ st : Scan) →
+    match st motive (λ _ → Scan)
+      | scan _ cup body => scan (type-matches value) cup body
+
+def apply-header : run Π (+ line : Slice) → Π (+ st : Scan) → Scan :=
+  λ (+ line : Slice) → λ (+ st : Scan) →
+    match (eq-ci (trim (sliceUntil line (toU8 58))) b"accept-additions") motive (λ _ → Scan)
+      | wtrue => add-header (trim (sliceAfter line (toU8 58))) st
+      | wfalse =>
+          (match (eq-ci (trim (sliceUntil line (toU8 58))) b"content-type") motive (λ _ → Scan)
+            | wtrue => set-type (trim (sliceAfter line (toU8 58))) st
+            | wfalse => st)
+
+def scan-headers : run Π (fuel : Nat) → Π (+ rest : Slice) → Π (+ st : Scan) → Scan :=
+  λ (fuel : Nat) → λ (+ rest : Slice) → λ (+ st : Scan) →
+    match fuel motive (λ _ → Scan)
+      | 0 => st
+      | suc f1 =>
+          (match (eqi (sliceLen rest) (toU64 0)) motive (λ _ → Scan)
+            | wtrue => st
+            | wfalse => scan-dispatch f1 (sliceUntil rest (toU8 10)) (sliceAfter rest (toU8 10)) st)
+
+def scan-dispatch : run Π (fuel : Nat) → Π (+ line : Slice) → Π (+ rest : Slice) → Π (+ st : Scan) → Scan :=
+  λ (fuel : Nat) → λ (+ line : Slice) → λ (+ rest : Slice) → λ (+ st : Scan) →
+    match (eqi (sliceLen (trim line)) (toU64 0)) motive (λ _ → Scan)
+      | wtrue => set-body st rest
+      | wfalse => scan-headers fuel rest (apply-header line st)
+
+def finish : run Π (+ st : Scan) → Bytes :=
+  λ (+ st : Scan) →
+    match st motive (λ _ → Bytes)
+      | scan type-ok cup body => finish-cup type-ok cup body
+
+def finish-cup : run Π (+ type-ok : WBool) → Π (+ cup : Adds) → Π (+ body : Slice) → Bytes :=
+  λ (+ type-ok : WBool) → λ (+ cup : Adds) → λ (+ body : Slice) →
+    match type-ok motive (λ _ → Bytes)
+      | wtrue =>
+          (match (bad-of cup) motive (λ _ → Bytes)
+            | wtrue => not-acceptable
+            | wfalse =>
+                (match (sliceEq body b"stop") motive (λ _ → Bytes)
+                  | wtrue => ok-response (alc-of cup) b"stopped"
+                  | wfalse => ok-response (alc-of cup) (brew-text cup)))
+      | wfalse => bad-request
+
+def method-ok : run Π (+ method : Slice) → WBool :=
+  λ (+ method : Slice) →
+    match (sliceEq method b"BREW") motive (λ _ → WBool)
+      | wtrue => wtrue
+      | wfalse => sliceEq method b"POST"
+
+def take-digit : run Π (+ c : U8) → Π (+ acc : U64) → Opt U64 :=
+  λ (+ c : U8) → λ (+ acc : U64) →
+    match (is-digit c) motive (λ _ → Opt U64)
+      | wtrue => wsome (addi (muli acc (toU64 10)) (digit-val c))
+      | wfalse => wnone
+
+def digits-of : run Π (fuel : Nat) → Π (+ s : Slice) → Π (+ acc : U64) → Π (+ any : WBool) → Opt U64 :=
+  λ (fuel : Nat) → λ (+ s : Slice) → λ (+ acc : U64) → λ (+ any : WBool) →
+    match fuel motive (λ _ → Opt U64)
+      | 0 =>
+          (match any motive (λ _ → Opt U64)
+            | wtrue => wsome acc
+            | wfalse => wnone)
+      | suc f1 =>
+          (match (sliceGet s (toU64 0)) motive (λ _ → Opt U64)
+            | wsome c =>
+                (match (take-digit c acc) motive (λ _ → Opt U64)
+                  | wsome acc1 => digits-of f1 (slice s (toU64 1) (subi (sliceLen s) (toU64 1))) acc1 wtrue
+                  | wnone => wnone)
+            | wnone =>
+                (match any motive (λ _ → Opt U64)
+                  | wtrue => wsome acc
+                  | wfalse => wnone))
+
+
+def pot-from-tail : run Π (+ suffix : Slice) → Opt U64 :=
+  λ (+ suffix : Slice) →
+    match (starts-with suffix b"pot-") motive (λ _ → Opt U64)
+      | wtrue => digits-of (toNat (sliceLen suffix)) (slice suffix (toU64 4) (subi (sliceLen suffix) (toU64 4))) (toU64 0) wfalse
+      | wfalse => wnone
+
+def pot-from-path : run Π (+ path : Slice) → Opt U64 :=
+  λ (+ path : Slice) →
+    match (starts-with path b"/pot-") motive (λ _ → Opt U64)
+      | wtrue => digits-of (toNat (sliceLen path)) (slice path (toU64 5) (subi (sliceLen path) (toU64 5))) (toU64 0) wfalse
+      | wfalse => wnone
+
+def pot-from-uri : run Π (+ target : Slice) → Opt U64 :=
+  λ (+ target : Slice) →
+    match (scheme-ok (sliceUntil target (toU8 58))) motive (λ _ → Opt U64)
+      | wtrue =>
+          (match (starts-with (sliceAfter target (toU8 58)) b"//") motive (λ _ → Opt U64)
+            | wtrue => pot-from-tail (sliceAfter (slice (sliceAfter target (toU8 58)) (toU64 2) (subi (sliceLen (sliceAfter target (toU8 58))) (toU64 2))) (toU8 47))
+            | wfalse => wnone)
+      | wfalse => wnone
+
+def pot-of : run Π (+ target : Slice) → Opt U64 :=
+  λ (+ target : Slice) →
+    match (starts-with target b"/") motive (λ _ → Opt U64)
+      | wtrue => pot-from-path target
+      | wfalse => pot-from-uri target
+
+def answer-target : run Π (fuel : Nat) → Π (+ method : Slice) → Π (+ target : Slice) → Π (+ rest : Slice) → Bytes :=
+  λ (fuel : Nat) → λ (+ method : Slice) → λ (+ target : Slice) → λ (+ rest : Slice) →
+    match (pot-of target) motive (λ _ → Bytes)
+      | wsome p =>
+          (match (eqi p (toU64 0)) motive (λ _ → Bytes)
+            | wtrue => teapot
+            | wfalse =>
+                (match (method-ok method) motive (λ _ → Bytes)
+                  | wtrue => finish (scan-headers fuel rest (scan wfalse adds-empty b""))
+                  | wfalse => bad-request))
+      | wnone => bad-request
+
+def answer-line : run Π (fuel : Nat) → Π (+ line : Slice) → Π (+ rest : Slice) → Bytes :=
+  λ (fuel : Nat) → λ (+ line : Slice) → λ (+ rest : Slice) →
+    answer-target fuel (sliceUntil line (toU8 32)) (sliceUntil (sliceAfter line (toU8 32)) (toU8 32)) rest
+
+def reply : run Π (+ req : Slice) → Bytes :=
+  λ (+ req : Slice) → answer-line (toNat (sliceLen req)) (sliceUntil req (toU8 10)) (sliceAfter req (toU8 10))
+

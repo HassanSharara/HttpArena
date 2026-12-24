@@ -5,15 +5,19 @@ namespace HttpArena\router;
 
 use const GET;
 use const HEAD;
+use const JSON_PRESERVE_ZERO_FRACTION;
+use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use const OPTIONS;
 use const POST;
 use function count;
 use function file_get_contents;
+use function function_exists;
 use function implode;
 use function is_array;
 use function is_numeric;
+use function is_object;
 use function json_decode;
 use function json_encode;
 use function max;
@@ -21,12 +25,14 @@ use function min;
 use function strcmp;
 use function usort;
 use Generator;
+use JsonException;
 use Throwable;
 
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Request;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Response;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\Middlewares\Compression;
+use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\Middlewares\Decompression;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Events;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Message;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Session;
@@ -45,10 +51,83 @@ $Integer = static function (Request $Request, string $name, int $default): int {
    return is_numeric($value) ? (int) $value : $default;
 };
 
-$Compression = new Compression;
+// # Dynamic JSON array reorder for POST /json?k=<k>:
+//   reverse every array at every depth and rotate right by k mod n,
+//   mutating decoded stdClass objects in place so empty objects ({}),
+//   case-distinct keys, and numeric-string keys ("0", "1", "2") stay objects.
+if (! function_exists(__NAMESPACE__ . '\reorderArray')) {
+   /**
+    * @param array<int, mixed> $List
+    * @return array<int, mixed>
+    */
+   function reorderArray (array $List, int $k): array
+   {
+      $n = count($List);
+      if ($n < 2) {
+         if ($n === 1) {
+            $value = $List[0];
+            if (is_array($value)) {
+               $List[0] = reorderArray($value, $k);
+            }
+            else if (is_object($value)) {
+               reorderObject($value, $k);
+            }
+         }
 
-// ! The Web platform's static-file handler, jailed to `static/` (a link to the mounted /data/static)
-$Statics = new Statics(path: 'static');
+         return $List;
+      }
+
+      $r = $k % $n;
+      $Out = [];
+      for ($i = $r - 1; $i >= 0; $i--) {
+         $value = $List[$i];
+         if (is_array($value)) {
+            $Out[] = reorderArray($value, $k);
+         }
+         else if (is_object($value)) {
+            reorderObject($value, $k);
+            $Out[] = $value;
+         }
+         else {
+            $Out[] = $value;
+         }
+      }
+      for ($i = $n - 1; $i >= $r; $i--) {
+         $value = $List[$i];
+         if (is_array($value)) {
+            $Out[] = reorderArray($value, $k);
+         }
+         else if (is_object($value)) {
+            reorderObject($value, $k);
+            $Out[] = $value;
+         }
+         else {
+            $Out[] = $value;
+         }
+      }
+
+      return $Out;
+   }
+
+   function reorderObject (object $Object, int $k): void
+   {
+      foreach ($Object as $key => $value) {
+         if (is_array($value)) {
+            $Object->{$key} = reorderArray($value, $k);
+         }
+         else if (is_object($value)) {
+            reorderObject($value, $k);
+         }
+      }
+   }
+}
+
+$Compression = new Compression;
+$Decompression = new Decompression;
+
+// ! The Web platform's static-file handler, jailed to `static/` (a link to the mounted /data/static):
+//   precompressed sidecars (.br/.gz) + bounded per-worker LRU cache with per-request live disk validation (default revalidate: 0.0)
+$Statics = new Statics(path: 'static', precompressed: true);
 
 // ! The WebSocket endpoint `/ws` upgrades to, built before the workers fork: every message comes back
 //   as it arrived (text or binary). `anonymous`: the benchmark clients carry no identity
@@ -65,7 +144,7 @@ $Echo->on(Events::MessageReceived, static function (Session $Session, Message $M
    return $Message->payload;
 });
 
-return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Statics, $Echo): Generator
+return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Decompression, $Statics, $Echo): Generator
 {
    yield $Router->route('/pipeline', function (Request $Request, Response $Response) {
       return $Response->Plaintext->send('ok');
@@ -95,7 +174,7 @@ return static function (Request $Request, Response $Response, Router $Router) us
       return $Response->Plaintext->send((string) $sum);
    }, GET);
 
-   // # static-h2 (:8443) and static-tls (:8081): files read from disk per request
+   // # static-h2 (:8443) and static-tls (:8081): precompressed sidecars + bounded LRU cache validated against disk per request
    yield $Router->route('/static/:file*', $Statics, [GET, HEAD]);
 
    // # 8gbit (:8081): the body comes back verbatim, Content-Length or chunked
@@ -134,6 +213,40 @@ return static function (Request $Request, Response $Response, Router $Router) us
       return $Response->Plaintext->send(implode("\n", $lines));
    }, [GET, POST]);
 
+   // # Dynamic JSON round-trip (:8080): parse arbitrary JSON document, reorder every array by k, re-serialize
+   yield $Router->route('/json', static function (Request $Request, Response $Response) use ($Integer) {
+      $k = max(0, $Integer($Request, 'k', 0));
+
+      try {
+         $Document = json_decode($Request->input, false, 512, JSON_THROW_ON_ERROR);
+      }
+      catch (JsonException) {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+
+      if (is_array($Document)) {
+         $Document = reorderArray($Document, $k);
+      }
+      else if (is_object($Document)) {
+         reorderObject($Document, $k);
+      }
+      else {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+
+      try {
+         $encoded = json_encode(
+            $Document,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR
+         );
+      }
+      catch (JsonException) {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+
+      return $Response->JSON->send($encoded);
+   }, POST);
+
    yield $Router->route('/json/:count<int>', function (Request $Request, Response $Response) use ($Dataset, $Integer) {
       $count = max(0, min(50, (int) $this->Params->count));
       $multiplier = $Integer($Request, 'm', 1);
@@ -149,6 +262,27 @@ return static function (Request $Request, Response $Response, Router $Router) us
          json_encode(['items' => $Items, 'count' => $count], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
       );
    }, GET, middlewares: [$Compression]);
+
+   // # Async delay: the request sleeps on the worker's timers — the worker
+   //   serves every other connection meanwhile — then echoes its parameter
+   yield $Router->route('/delay/:ms<int>', function (Request $Request, Response $Response) {
+      $ms = (int) $this->Params->ms;
+
+      // ? A client-chosen sleep is clamped: a parked request keeps its connection
+      if ($ms > 10_000) {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+      // ? Zero is a delay too, and needs no deferral
+      if ($ms === 0) {
+         return $Response->Plaintext->send('0');
+      }
+
+      return $Response->defer(static function (Response $Response) use ($ms): void {
+         $Response->sleep($ms / 1000);
+
+         $Response->Plaintext->send((string) $ms);
+      });
+   }, GET);
 
    yield $Router->route('/async-db', function (Request $Request, Response $Response) use ($Integer) {
       $min = $Integer($Request, 'min', 10);
@@ -218,6 +352,14 @@ return static function (Request $Request, Response $Response, Router $Router) us
    yield $Router->route('/ws', function (Request $Request, Response $Response) use ($Echo) {
       return $Response->upgrade($Echo);
    }, GET);
+
+   // # Resilience parser-differential target: Decompression (gzip/deflate) + standard Request body parsers (JSON, form, multipart)
+   yield $Router->route('/parse', function (Request $Request, Response $Response) {
+      $count = count($Request->fields) + count($Request->files);
+      $_ = $Request->input;
+
+      return $Response->Plaintext->send((string) $count);
+   }, POST, middlewares: [$Decompression]);
 
    yield $Router->route('/*', function (Request $Request, Response $Response) {
       return $Response(code: 404, body: 'Not Found');

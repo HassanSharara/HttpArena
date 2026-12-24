@@ -1,73 +1,8 @@
 use valk.json
 
-union JsonTransformError {
-    bad_json
-    encode_error
-}
-
-// Standard dynamic JSON round-trip using json.decode (json.Value DOM).
-+ fn json_roundtrip(ctx: &RouteCtx) {
-    let k_str = ctx.req.query_param_view("k") ! {
-        ctx.res.send("bad k", 400, "text/plain")
-        return
-    }
-    let k = k_str.to_uint() ! {
-        ctx.res.send("bad k", 400, "text/plain")
-        return
-    }
-    resp_buf.clear()
-    transform_json(ctx.req.body, k, resp_buf) ! {
-        if E == .bad_json : ctx.res.send("bad json", 400, "text/plain")
-        else : ctx.res.send("encode error", 500, "text/plain")
-        return
-    }
-    ctx.res.send(resp_buf, 200, "application/json")
-}
-
-fn transform_json(body: local &[u8], k: uint, out: ByteBuffer) void !JsonTransformError $noinline {
-    let root = json.decode(body) ! throw .bad_json
-    reorder_value(root, k)
-    root.encode_into(out) ! throw .encode_error
-}
-
-fn reverse_range(arr: Array[json.Value], from: uint, to: uint) {
-    if from >= to || to - from < 2 : return
-    let lo = from
-    let hi = to - 1
-    while lo < hi {
-        arr.swap(lo, hi)
-        lo++
-        hi--
-    }
-}
-
-fn reorder_value(val: json.Value, k: uint) {
-    match val {
-        Array[json.Value] as arr => {
-            let n = arr.length
-            if n >= 2 {
-                let r = k % n
-                reverse_range(arr, 0, r)
-                reverse_range(arr, r, n)
-            }
-            each arr as item {
-                reorder_value(item, k)
-            }
-        }
-        Map[json.Value] as obj => {
-            each obj as v {
-                reorder_value(v, k)
-            }
-        }
-        default => {}
-    }
-}
-
-// Tuned zero-copy JSON round-trip using a reusable json.Document / json.View.
-// Kept here as a showcase; POST /json uses json_roundtrip to stay within the standard rules.
 global json_doc: json.Document (json.Document.new())
 
-+ fn json_roundtrip_tuned(ctx: &RouteCtx) {
++ fn json_roundtrip(ctx: &RouteCtx) {
     let k_str = ctx.req.query_param_view("k") ! {
         ctx.res.send("bad k", 400, "text/plain")
         return

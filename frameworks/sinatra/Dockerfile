@@ -9,9 +9,7 @@ ENV LD_PRELOAD=libjemalloc.so.2
 
 ENV RUBY_YJIT_ENABLE=1
 ENV RACK_ENV=production
-ENV WEB_CONCURRENCY=auto
-ENV MAX_THREADS=3
-ENV MAX_IO_THREADS=5
+ENV THREADS=1
 
 WORKDIR /app
 
@@ -23,4 +21,4 @@ COPY . .
 
 EXPOSE 8080 8081
 
-CMD ["bundle", "exec", "puma", "-C", "puma.rb"]
+CMD ["bundle", "exec", "falcon", "host"]

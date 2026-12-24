@@ -56,7 +56,6 @@ class App < Roda
     # Rack serves this on a worker, so the wait holds one - which is what the profile measures
     # for a synchronous stack.
     r.is 'delay', String do |ms|
-      env["puma.mark_as_io_bound"].call
       ms = ms.to_i
       sleep(ms / 1000.0) if ms > 0
       render_plain ms.to_s
@@ -90,9 +89,8 @@ class App < Roda
     end
 
     r.is 'echo' do
-      request.env["puma.mark_as_io_bound"].call
       response[RodaResponseHeaders::CONTENT_TYPE] = 'application/octet-stream'
-      request.body.read || ''
+      request.body&.read.to_s
     end
 
     r.is 'async-db' do
@@ -264,6 +262,6 @@ class App < Roda
   end
 
   def self.pool_size
-    ENV.fetch('MAX_THREADS', 4).to_i + ENV.fetch("MAX_IO_THREADS", 10).to_i
+    ENV.fetch('THREADS', 1).to_i
   end
 end

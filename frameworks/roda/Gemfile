@@ -1,7 +1,7 @@
 source 'https://rubygems.org'
 
 gem 'roda', '~> 3.102'
-gem 'puma', git: 'https://github.com/p8/puma.git', ref: 'performance/stringio-chunked-bodies'
+gem 'falcon'
 gem 'pg', '~> 1.5'
 gem 'redis'
 gem 'json'

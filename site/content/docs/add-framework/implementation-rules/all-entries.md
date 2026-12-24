@@ -10,11 +10,12 @@ These rules bind every entry: frameworks in either mode, engines and infrastruct
 
 ## Build from pinned sources
 
-Nothing the image is built from is unpinned: the framework, every library and every image are pinned, so that building it again measures the same code.
+Nothing the image is built from is unpinned: the framework, every library and every image name a version, a lockfile, a tag or a commit, never a branch or `latest`, so that building it again measures the same code.
 
 - The framework and every library the entry uses are pinned, the libraries they pull in included: an exact version in the manifest, a version range with the lockfile committed beside it, a constraints file, or a git tag or full commit hash.
 - A branch (`main`, `master`, a release branch), a git clone without a ref, `latest`, and a range such as `^1.8`, `~2` or `*` with no lockfile are not pinned.
-- Base images, and the images a compose file runs, name a version: a tag that tracks a release line, such as `node:22-slim`, `golang:1.23` or `rust:1`, is enough. A tag that names no version - `latest`, `stable`, `nightly`, `edge` - is not. A pre-release version only where the Standard rules do not bind the entry.
+- Base images, and the images a compose file runs, name a version: a tag that tracks a release line, such as `node:22-slim`, `golang:1.23` or `rust:1`, is enough. A tag that names no version - `latest`, `stable`, `nightly`, `edge` - is not. A pre-release version is only for entries [Standard's release rule](/docs/add-framework/implementation-rules/frameworks/standard/#released-versions-used-as-released) does not bind: tuned, engine and infrastructure.
+- What the distribution's package manager installs (`apt`, `apk`, `dnf`) - system libraries, build tools, a compiler toolchain - is pinned by the base image's version and needs none of its own. The framework or server the entry measures is named with its version even there.
 
 A pin moves only in a pull request, where the review reads what the new version changed.
 
@@ -37,7 +38,7 @@ The benchmark's inputs come from the runner at run time, never from the image: t
 
 ## Compute every response
 
-Each response is made for its own request: the handler runs, reads what the request asks for, and builds the answer. Nothing computed for one request answers another: no response, response body, or serialized or compressed piece of one - an item of the dataset written out as JSON, say - is kept or shared, between requests in turn or between requests in flight at the same time. Each request is parsed from its own bytes, too: nothing parsed for an earlier request stands in for a later one because their bytes matched. The header tables of HTTP/2 and HTTP/3 are the protocol's own, not such a cache.
+Each response is computed for its own request: nothing pre-computed or kept from another request answers it, whether a whole response, its body, or a serialized or compressed piece of one - an item of the dataset written out as JSON, say. The handler runs, reads what the request asks for, and builds the answer: no response is prepared at build or at start, and none is kept or shared, between requests in turn or between requests in flight at the same time. Each request is parsed from its own bytes, too: nothing parsed for an earlier request stands in for a later one because their bytes matched. The header tables of HTTP/2 and HTTP/3 are the protocol's own, not such a cache.
 
 These are not kept answers, and are allowed:
 
@@ -50,7 +51,7 @@ The exceptions are named where they apply. On the static profiles, file contents
 
 ## Treat every request the same
 
-The server answers a request the same way whoever sends it. Nothing recognizes the load generator, the validation suite, the benchmark's own requests or the profile being run - by User-Agent, header order, exact bytes, connection counts, timing, the ports in use, the container's limits or an environment variable - to take a path that other requests of the same kind - the same method and route, a body of the same kind - would not get.
+The server answers a request the same way whoever sends it: nothing recognizes the load generator, the validation suite, the benchmark's own requests or the profile being run - by User-Agent, header order, exact bytes, connection counts, timing, the ports in use, the container's limits or an environment variable - to take a path that other requests of the same kind would not get. Requests of the same kind have the same method and route, and a body of the same kind.
 
 Optimizing for a kind of request is fine: a faster path for a `GET` without a body serves every such `GET`. What is not allowed is a path keyed on the benchmark: its templates, its clients, or the fact that it is running. The server also behaves the same under validation and under load: nothing skips parsing, validation or part of a response when the traffic is heavy.
 
@@ -58,4 +59,4 @@ Sizing workers, tables, pools or heaps in proportion to the CPUs, file descripto
 
 ## Declare what the entry is
 
-`meta.json` describes the entry as it is: its `type`, its framework `mode`, its `completeness`, and the `language` and `engine` it runs on. The entry's README says where it departs from the documented way of the framework or server it is built on: settings other than the defaults, CPU pinning or affinity, and any patch to the framework. These are proposed in the pull request with a sentence of justification each, and a review may change them. A disagreement is settled before the entry merges. See [meta.json](/docs/add-framework/meta-json/) for the fields and [Implementation Rules](/docs/add-framework/implementation-rules/) for what each type and mode means.
+`meta.json` describes the entry as it is, and the entry's README says where it departs from the documented way of the framework or server it is built on: settings other than the defaults, CPU pinning or affinity, and any patch to the framework. `meta.json` gives its `type`, its framework `mode`, its `completeness`, and the `language` and `engine` it runs on. The departures are proposed in the pull request with a sentence of justification each, and a review may change them. A disagreement is settled before the entry merges. See [meta.json](/docs/add-framework/meta-json/) for the fields and [Implementation Rules](/docs/add-framework/implementation-rules/) for what each type and mode means.

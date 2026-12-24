@@ -8,35 +8,55 @@ packages.
 
 - **Networking.** COBOL from the socket up: the program `CALL`s the C library for each system
   call (`socket`, `setsockopt`, `bind`, `listen`, `accept4`, `epoll_create1`, `epoll_ctl`,
-  `epoll_wait`, `read`, `send`, `close`, `fork`, `sched_getaffinity`). `cobc -fstatic-call`
-  compiles each `CALL` to a plain C call. The C structures are COBOL records:
-  `sockaddr_in` with the port as big-endian `COMP`, `epoll_event` as three `BINARY-LONG`s.
-  There is no C source in the entry.
+  `epoll_wait`, `recvfrom`, `sendto`, `close`, `fork`, `sched_getaffinity`). The three that
+  run for every request go through `syscall()`, which skips glibc's cancellation wrappers.
+  `cobc -fstatic-call` compiles each `CALL` to a plain C call. The C structures are COBOL
+  records: `sockaddr_in` with the port as big-endian `COMP`, `epoll_event` as three
+  `BINARY-LONG`s. There is no C source in the entry.
 - **Concurrency.** One process per CPU in the container's affinity mask. The first forks the
   others and then serves as well. Each process opens its own listener on port 8080 with
   `SO_REUSEPORT`, so the kernel spreads new connections over them. Each runs its own
   level-triggered epoll loop over non-blocking sockets.
-- **HTTP/1.1.** Requests are parsed line by line from the bytes read: the request line, then
-  the headers. Header names are matched in any case. The body is `Content-Length` bytes.
-  Every whole request in a read is answered in order, so pipelining works, and the answers go
-  out in one `send`. A request that is not all there yet is kept for the next read. Answers
-  the socket can't take yet are kept too, and the connection waits for `EPOLLOUT` before it
-  is read again. Connections stay open unless the client asks for `Connection: close` or
-  speaks HTTP/1.0 without keep-alive.
+- **Accepting.** A connection starts with its listener's options, so `TCP_NODELAY` is set
+  once, on the listener. One connection is accepted per event, and the next wait reports any
+  other. A worker then serves about 25 connections at a time instead of all it could hold,
+  and their sockets stay in cache: +3% on the bench host. The rest wait in the kernel's
+  accept queue, so most answers take well under a millisecond and a connection's first one
+  can take tens of milliseconds.
+- **HTTP/1.1.** A request is read in one pass, left to right. The parser asks first for what a
+  request usually holds, in the case it is usually written in (`BREW `, `Host:`,
+  `Content-Type: message/coffeepot`, a one-digit `Content-Length`), and takes anything else
+  the long way: header names in any case, OWS, an LF without its CR. An LF put after the
+  last byte read stops every scan, so a scan tests one thing per byte. The body is
+  `Content-Length` bytes. Every whole request in a read is answered in order, so pipelining
+  works, and the answers go out in one `send`. A request that is not all there yet is kept
+  for the next read. Answers the socket can't take yet are kept too, and the connection
+  waits for `EPOLLOUT` before it is read again. Connections stay open unless the client asks
+  for `Connection: close` or speaks HTTP/1.0 without keep-alive.
 - **HTCPCP.** The pot comes from the target (`/pot-N`, or one of the RFC's 23 coffee
-  schemes, byte for byte). `pot-0` is a teapot. `Accept-Additions` is read only for a coffee
-  pot. Weights are kept as 18 digits of text, 9 before the point and 9 after, and compared as
-  text. An insertion sort puts the heaviest first and keeps equal weights in the order they
-  came. Every answer is built for its own request.
+  schemes, byte for byte, found by length). `pot-0` is a teapot, whatever else the request
+  asks for. An addition's name is found by its length. A weight is two binary numbers: the
+  digits before the point, and the first nine after it, in billionths. An insertion sort puts
+  the heaviest first and keeps equal weights in the order they came. Every answer is built
+  for its own request: the head of its kind, then the `Content-Length` of its body, then
+  the body.
 
 ## Notes on GnuCOBOL
 
-- `COMPUTE`, `MULTIPLY`, `DIVIDE`, `ADD ... GIVING`, and a `MOVE` of a numeric literal
-  compile to calls into libcob's decimal arithmetic, which runs on GMP.
-- `ADD`, `SUBTRACT`, a `MOVE` between binary items, `MOVE ZERO`, `SET` on an index, and
-  comparisons of characters or text compile to plain C.
-- The code that runs for every request keeps to the second kind. To check what a statement
-  becomes, `cobc -C` writes the C.
+- These compile to calls into libcob, and the code that runs for every request avoids them:
+  - `COMPUTE`, `MULTIPLY`, `DIVIDE`, `ADD ... GIVING`, and arithmetic inside a condition
+    (`IF P > RLEN + 1`). They run libcob's decimal arithmetic, on GMP.
+  - A `MOVE` of a numeric literal other than `ZERO`, and a `MOVE` between binary items of
+    different sizes.
+  - Intrinsic functions, `INSPECT`, and a comparison of two fields of variable length.
+  - A `CALL ... RETURNING` a binary item, which stores the result with `cob_set_int`. A
+    `CALL` here returns into a `POINTER` instead: cobc then declares the function as
+    returning `void *` and stores the result as it is. The low half, a `BINARY-LONG`
+    redefining it, is the C function's `int`.
+- These compile to plain C: `ADD` and `SUBTRACT` on binary items, a `MOVE` between items of
+  one size, `MOVE ZERO`, `SET`, reference modification, and comparisons with literals.
+- To check what a statement becomes, `cobc -C` writes the C. Measured with callgrind, a
+  request takes about 2,200 instructions in the program and the C library around it.
 - At start, libcob prints `Warning: program compiled against libxml 212 using older 209`.
   It's harmless: Debian's libxml2 is 2.9.14 under a 2.12.7 version number.
 

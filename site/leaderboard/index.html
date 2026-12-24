@@ -42,7 +42,10 @@
     <!--/chrome:links--></div>
   </header>
 
-  <div class="nav-mobile"><select id="navSelect" aria-label="Choose a view"></select></div>
+  <div class="nav-mobile">
+    <a class="mob-hack" href="/hackathon/" aria-label="December Hackathon: the HTCPCP test"><img src="/assets/hackathon/banner-rail.webp" width="600" height="338" alt=""><span class="mh-t"><i class="kled"></i><span>December Hackathon · HTCPCP</span></span><span class="mh-go" aria-hidden="true">→</span></a>
+    <select id="navSelect" aria-label="Choose a view"></select>
+  </div>
 
   <div class="layout">
     <!-- the views rail: every composite and every detailed view, collapsed to a
@@ -822,8 +825,8 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   var railOpen=false, railFocus=null, railFrom=null;
   var RAIL_ABBR={all:'ALL',h1:'H/1.1',h2:'H/2',h3:'H/3',gw:'GW',grpc:'gRPC',ws:'WS',db:'DB'};
   // The December Hackathon is a page of its own, /hackathon/: one test and its table. It
-  // tops the rail - its banner, lit, under the tab of the view on screen - and the KVM rows
-  // and the phone's select, as a plain link there.
+  // tops the rail - its banner, lit, under the tab of the view on screen - the KVM rows,
+  // and the phone's nav (as a lit link above the select as well as inside it).
   var HACK={href:'/hackathon/', title:'December Hackathon', test:'HTCPCP', img:'/assets/hackathon/banner-rail.webp'};
   function hackCard(open){
     var nm=HACK.title+': the '+HACK.test+' test';

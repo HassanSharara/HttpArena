@@ -161,7 +161,7 @@ what an author reads.
 
 `rules.json` is read once per publish that changes it. The parsed book is kept with the SHA-256 of
 the file it was read from, and read again when a call finds the site holding other content at that
-path; the file is about 430 KB. `entry_rules` reads an entry's `meta.json` leniently, turns whatever
+path; the file is about 450 KB. `entry_rules` reads an entry's `meta.json` leniently, turns whatever
 is wrong with the file into a finding instead of an error (a name given twice, which `JsonData`
 keeps once, is found by reading the names off the text: `Declared.NamesIn`), and picks the pages by
 scope: `all` binds every entry, `framework` the three tiers, `standard` every framework (a tuned
@@ -178,12 +178,21 @@ which the rule text that decided the review was under 1k. So:
 
 - **`entry_rules` is the checklist.** A header names the entry, its type, tier and mode and the
   commit the rules are from, once. Then the problems in `meta.json` and what else to check; each
-  page that binds the entry under its link, once, with a line per rule: the sentence the rule opens
-  with. The docs keep to that convention - a rule section opens with its rule - and the generator's
-  tests hold them to it (`test_every_binding_rule_opens_with_its_rule`). A page of reference is
-  named with its anchors. Then the entry's line of each profile's box, as the docs state it - a line
-  two profiles share once, under both - and a verdict template, the finding kinds of the reviewing
-  page.
+  page that binds the entry under its link, once, with a line per rule: its id and the sentence it
+  opens with. The docs keep to that convention - a rule section opens with its rule - and the
+  generator's tests hold them to it (`test_every_binding_rule_opens_with_its_rule`). The id is
+  whole, `all-entries#compute-every-response`, as `rule` takes it and a finding cites it: a bare
+  anchor under the page's name is shorter, but agents pass it on as it stands, and it names no
+  rule. The pages of reference are named by the ids of their sections. Then the entry's line of
+  each profile's box, as the docs state it - a line two profiles share once, under both, and
+  Standard's and Tuned's once where they are the same - and a verdict template, the finding kinds
+  of the reviewing page.
+- **What an agent has to weigh is under "To check", not among the problems.** A family entered
+  without all its scored profiles is a violation in a new entry and accepted in one already on the
+  board, which `meta.json` does not tell apart: one line names every such family.
+- **An entry of the December Hackathon gets no checklist.** Its test, `htcpcp`, is no profile, and
+  its rules are the hackathon's own: `entry_rules` answers where they are and which of the rules
+  here still bind it. `rules.json` names the test and the page (`hackathon`).
 - **The full text is on demand.** `rule(id)` answers one rule, a page, a box or one line of it, or a
   section of a profile's page by its link. `profile` is for a profile whose code the pull request
   changes or whose contract is in doubt: its box, its contract without the sections on how it is run
@@ -193,11 +202,14 @@ which the rule text that decided the review was under 1k. So:
   line under its type's name, so that "json tuned" finds it - then the sections of the profiles'
   contracts, then the pages of reference. Validation is not searched (it says how a rule is tested,
   and its words buried the rules), nor where links go, and a word matches its other forms
-  (-ing, -ed, -s).
+  (-ing, -ed, -s) and itself with or without its hyphens. Where nothing holds every word, it names
+  up to 10 that hold the most of them, at least half, and which words each lacks: a query of four
+  words that misses by one still leads to the rule. Where nothing does, it says that the rules may
+  leave the case open, which a review reports rather than decides.
 - **Said once.** The server's instructions say what to call when and to cite every finding by its
   rule's link; the tools' descriptions say when to call each, and no answer carries a footer.
 
-`tests/mcp.mjs` holds the two biggest answers to a budget: the checklist of an entry running
-nearly every profile, and `profile("json")`. The fields the checklist reads have defaults, so the
-code, which a publish saves before it sends the site, still answers from the `rules.json` before
-it, with titles for the rules' lines, until the site arrives.
+`tests/mcp.mjs` holds the biggest answers to a budget: the checklist of an entry running nearly
+every profile, standard and tuned, and `profile("json")`. The fields the checklist reads have
+defaults, so the code, which a publish saves before it sends the site, still answers from the
+`rules.json` before it, with titles for the rules' lines, until the site arrives.

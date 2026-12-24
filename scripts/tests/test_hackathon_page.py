@@ -93,6 +93,10 @@ class HackathonPageTests(unittest.TestCase):
         # on top of the rail, open and collapsed: the card comes right before the composites
         for mode in ("true", "false"):
             self.assertIn("+ hackCard(%s)\n        + '<div class=\"rail-sec\"><div class=\"rail-h\">Composite</div>'" % mode, board)
+        # on phones, where the rail and KVM rows are hidden: a visible link sits above the view select
+        nav_mob = re.search(r'<div class="nav-mobile">(.*?)</div>', board, re.S).group(1)
+        self.assertIn('<a class="mob-hack" href="/hackathon/"', nav_mob)
+        self.assertLess(nav_mob.index('class="mob-hack"'), nav_mob.index('id="navSelect"'))
 
     def test_the_dates_are_written_out_from_hackathon_json(self):
         w = g._hk_words({"start": "2026-12-19T00:00:00Z", "deadline": "2026-12-31T18:00:00Z", "results": "2027-01-01"})

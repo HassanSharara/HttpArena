@@ -21,6 +21,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.html.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonElement
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.between
@@ -93,6 +95,22 @@ internal fun Application.mainModule(appData: ArenaApplicationDeps) {
     install(WebSockets)
 
     configureRouting(appData)
+}
+
+private fun JsonElement.reorder(k: Long): JsonElement = when (this) {
+    is JsonArray -> {
+        val size = size
+        if (size < 2) {
+            JsonArray(map { it.reorder(k) })
+        } else {
+            val shift = ((k % size.toLong() + size) % size).toInt()
+            JsonArray(List(size) { index ->
+                this[size - 1 - ((index - shift + size) % size)].reorder(k)
+            })
+        }
+    }
+    is JsonObject -> JsonObject(mapValues { it.value.reorder(k) })
+    else -> this
 }
 
 private fun Application.configureRouting(appData: ArenaApplicationDeps) {
@@ -180,36 +198,57 @@ private fun Application.configureRouting(appData: ArenaApplicationDeps) {
             call.respondNumber(call.sumQueryParams())
         }
 
-        /**
-         * JSON processing
-         * https://www.http-arena.com/docs/test-profiles/h1/isolated/json-processing/
-         * https://www.http-arena.com/docs/test-profiles/h1/isolated/json-tls/
-         * https://www.http-arena.com/docs/test-profiles/h1/isolated/json-compressed/
-         */
-        route("/json/{count}") {
-            install(Compression) {
-                gzip()
+        route("/json") {
+            /**
+             * JSON round-trip
+             * https://www.http-arena.com/docs/test-profiles/h1/json/implementation/
+             */
+            post {
+                val k = call.request.queryParameters["k"]?.toLongOrNull() ?: 0L
+                val document = try {
+                    appData.json.parseToJsonElement(call.receive<ByteArray>().decodeToString())
+                } catch (_: IllegalArgumentException) {
+                    call.respondText("Invalid JSON", ContentType.Text.Plain, HttpStatusCode.BadRequest)
+                    return@post
+                }
+                val reordered = document.reorder(k)
+                call.respondText(
+                    appData.json.encodeToString(JsonElement.serializer(), reordered),
+                    ContentType.Application.Json
+                )
             }
-            get {
-                if (appData.dataset.isEmpty()) {
-                    call.respondText("Dataset not loaded", ContentType.Text.Plain, HttpStatusCode.InternalServerError)
-                    return@get
+
+            /**
+             * JSON processing
+             * https://www.http-arena.com/docs/test-profiles/h1/isolated/json-processing/
+             * https://www.http-arena.com/docs/test-profiles/h1/isolated/json-tls/
+             * https://www.http-arena.com/docs/test-profiles/h1/isolated/json-compressed/
+             */
+            route("{count}") {
+                install(Compression) {
+                    gzip()
                 }
-                var count = call.pathParameters["count"]?.toIntOrNull() ?: 0
-                if (count < 0) count = 0
-                if (count > appData.dataset.size) count = appData.dataset.size
-                val m = call.request.queryParameters["m"]?.toIntOrNull() ?: 1
-                val processed = buildList(count) {
-                    for (i in 0..<count) {
-                        add(appData.dataset[i].let { d -> ProcessedItem(
-                            id = d.id, name = d.name, category = d.category,
-                            price = d.price, quantity = d.quantity, active = d.active,
-                            tags = d.tags, rating = d.rating,
-                            total = d.price.toLong() * d.quantity * m
-                        )})
+                get {
+                    if (appData.dataset.isEmpty()) {
+                        call.respondText("Dataset not loaded", ContentType.Text.Plain, HttpStatusCode.InternalServerError)
+                        return@get
                     }
+                    var count = call.pathParameters["count"]?.toIntOrNull() ?: 0
+                    if (count < 0) count = 0
+                    if (count > appData.dataset.size) count = appData.dataset.size
+                    val m = call.request.queryParameters["m"]?.toIntOrNull() ?: 1
+                    val processed = buildList(count) {
+                        for (i in 0..<count) {
+                            add(appData.dataset[i].let { d -> ProcessedItem(
+                                id = d.id, name = d.name, category = d.category,
+                                price = d.price, quantity = d.quantity, active = d.active,
+                                tags = d.tags, rating = d.rating,
+                                total = d.price.toLong() * d.quantity * m
+                            )})
+                        }
+                    }
+                    call.respondGhost(JsonResponse(items = processed, count = count))
                 }
-                call.respondGhost(JsonResponse(items = processed, count = count))
             }
         }
 

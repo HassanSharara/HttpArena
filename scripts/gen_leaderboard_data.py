@@ -30,8 +30,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import latency_score as _lat  # noqa: E402  (reference impl for the fixed-rate scores)
+import language_page  # noqa: E402  (what a language page says)
 import og_cards  # noqa: E402  (the image a shared link unfurls into)
 from hackathon import htcpcp as _htcpcp  # noqa: E402  (the December Hackathon's rules: /hackathon/'s Try the pot)
+from seo import (  # noqa: E402
+    _seo_lang, _website, _fw_seo)
+from site_common import (  # noqa: E402
+    SITE, SITE_ALT_NAME, SCOPE_NAME, OVERALL_SCOPES, DEFAULT_SCOPE, MODE_TYPES,
+    kind_has_mode, LEAGUES, LEAGUE_ORDER, _league, _league_head, _league_many, _by_league,
+    _league_first, _slug, _lang_slug, COMPARE_ALL_SLUG, _fw_url, _lang_url, _compare_url,
+    _scroll, _faq_html, _faq_node, _updated_line)
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -371,12 +379,6 @@ def _attrs(s):
 # blockquotes, inline code/bold/italic/links) plus the three Hugo shortcodes.
 # Internal links route in-page (#doc=<id>); externals open in a new tab.
 
-def _slug(text):
-    s = re.sub(r"<[^>]+>", "", text).strip().lower()
-    s = re.sub(r"[^a-z0-9\s-]", "", s)
-    s = re.sub(r"[\s-]+", "-", s)
-    return s.strip("-")
-
 
 # Per-document context for relative-link resolution: the page's own id and the
 # full id set, used as a fallback base when a link doesn't resolve against the
@@ -456,12 +458,6 @@ def _row(line):
     if s.endswith("|"):
         s = s[:-1]
     return [c.strip() for c in s.split("|")]
-
-
-def _scroll(table):
-    """A table in a box of its own that scrolls sideways when the table is wider
-    than the screen. Styled by .tbl-x in _docs_css(), which says why."""
-    return '<div class="tbl-x">' + table + "</div>"
 
 
 def _table(lines, i, out, curdir, ids):
@@ -807,7 +803,6 @@ def write_round_payloads(archived):
 # without this every doc collapses into the single "/" URL. Content is the exact
 # HTML build_docs() already produces; only the link scheme differs (#doc=x -> /docs/x/).
 
-SITE = "https://http-arena.com"
 GEN = ROOT / "site" / "generated"
 DOCS_OUT = GEN / "docs"
 
@@ -1145,13 +1140,54 @@ def _site_updated():
     return max(_site_dates().values(), default="")
 
 
-def _updated_line(date, extra=""):
-    """The visible date. Same string as dateModified, so a reader and a crawler
-    are told the same day."""
-    if not date:
-        return extra and "<p>" + extra + "</p>"
-    return ('<p class="updated">Results updated <time datetime="%s">%s</time>%s</p>'
-            % (date, date, " · " + extra if extra else ""))
+RESULTS_DIR = ROOT / "site" / "data" / "results"
+
+
+@functools.lru_cache(maxsize=None)
+def _measured_dates():
+    """{results file name without .json: the day it last gained a measured number}.
+
+    Not the date of the file's last commit: retiring a profile takes its rows out of
+    every file, and nobody was measured that day. A commit counts where it adds an
+    "rps" line. {} without git history."""
+    want = {f.stem for f in RESULTS_DIR.glob("*.json")}
+    out, day, name = {}, "", ""
+    try:
+        with subprocess.Popen(["git", "log", "--format=C%cs", "-p", "-U0", "--no-renames", "--no-color",
+                               "--", RESULTS_DIR.relative_to(ROOT).as_posix()], cwd=ROOT, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace") as log:
+            for line in log.stdout:
+                if line[0] == "C":
+                    day = line[1:].strip()
+                elif line.startswith("+++ "):
+                    name = posixpath.basename(line.strip())[:-len(".json")]
+                elif line[0] == "+" and '"rps":' in line and name in want:
+                    out.setdefault(name, day)
+                    if len(out) == len(want):
+                        log.kill()
+                        break
+    except OSError:
+        return {}
+    return out
+
+
+def _lang_dates(fw_dates, entries):
+    """{language: the newest date among its entries}, from [(entry, language)]."""
+    out = {}
+    for fw, lang in entries:
+        if fw in fw_dates:
+            out[lang] = max(out.get(lang, ""), fw_dates[fw])
+    return out
+
+
+def _entry_dates():
+    """{entry: the day of its newest measurement}, for its own page. The page of a
+    language is as new as the newest of its entries."""
+    days, out = _measured_dates(), {}
+    for f in RESULTS_DIR.glob("*.json"):
+        if f.stem in days:
+            out[json.loads(f.read_text(encoding="utf-8"))["framework"]] = days[f.stem]
+    return out
 
 
 def _git(args):
@@ -1167,7 +1203,7 @@ def _doc_source_path(did):
     return src.relative_to(ROOT).as_posix()
 
 
-def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views=()):
+def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views=(), fw_dates=None):
     """Root, every view of the board, /frameworks/, /compare/, /sponsors/, /hackathon/ and its guide, /tiers/, every language
     summary and comparison, every framework and every /docs/<id>/."""
     # frameworks.json is in here because it supplies the type, mode, language,
@@ -1189,18 +1225,18 @@ def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views
     urls.append((SITE + "/hackathon/", max((hk_dates[p] for p in (hk_json, hk_md) if p in hk_dates), default=None)))
     urls.append((SITE + HACKATHON_GUIDE_URL, max((hk_dates[p] for p in (hk_json, hk_guide) if p in hk_dates), default=None)))
     urls.append((SITE + "/tiers/", newest))
+    # A framework page is as new as the framework's own newest measurement, a language's
+    # page and comparison as the newest of its entries: the date the page itself shows.
+    # Another entry's run can move a rank on it, but dating every page from the whole
+    # corpus made all of them change every day, a lastmod that says nothing.
+    fw_dates = fw_dates or {}
+    lang_dates = _lang_dates(fw_dates, [(fw, lang) for fw, lang, _k in fw_entries])
     for lang in compare_pages:
-        urls.append((SITE + _compare_url(lang), newest))
-    # A framework page is dated from the whole corpus, not from its own results
-    # file. Its headline is "rank N of M" across six families, recomputed every
-    # build, so any other entry being added or re-run changes this page too.
-    # Dating it from its own results said "unchanged for three weeks" on 69 of
-    # them while the number on the page moved - which is the untrue lastmod this
-    # function exists to avoid, just in the other direction.
+        urls.append((SITE + _compare_url(lang), lang_dates.get(lang, newest)))
     for lang in lang_pages:
-        urls.append((SITE + _lang_url(lang), newest))
+        urls.append((SITE + _lang_url(lang), lang_dates.get(lang, newest)))
     for fw, _lang, _kind in fw_entries:
-        urls.append((SITE + _fw_url(fw), newest))
+        urls.append((SITE + _fw_url(fw), fw_dates.get(fw, newest)))
     for did in sorted(content):
         urls.append((SITE + _doc_url(did), dates.get(_doc_source_path(did))))
 
@@ -1234,12 +1270,6 @@ def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views
 BADGE_OUT = GEN / "badge"
 
 
-def _slug(name):
-    """URL segment for a display name. Two gateway entries carry spaces and a
-    '+', so names can't go in a path as-is. Same rule rebuild_site_data.py uses
-    for result filenames, so /badge/<slug>/ lines up with results/<slug>.json."""
-    return (re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-") or "unnamed").lower()
-
 # category -> family key. Mirrors familyOf() in index.html; anything unlisted is
 # HTTP/1.1 (Connection, Concurrency, Efficiency, Workload).
 FAMILY_OF_CAT = {"Gateway": "gw", "HTTP/2": "h2", "HTTP/3": "h3",
@@ -1247,12 +1277,6 @@ FAMILY_OF_CAT = {"Gateway": "gw", "HTTP/2": "h2", "HTTP/3": "h3",
 FAMILY_LABEL = {"h1": "H/1.1", "h2": "H/2", "h3": "H/3",
                 "gw": "Gateway", "grpc": "gRPC", "ws": "WebSocket", "db": "Database"}
 
-# Leagues are the board's type filter. flagship+emerging is its default view and
-# ranks as one field; engine and infrastructure entries are each scored on their
-# own profile set, so a framework's 100 is never set by an engine's or a proxy's
-# result (and vice versa).
-LEAGUES = [("flagship", "emerging"), ("engine",), ("experimental",),
-           ("infrastructure",)]
 
 # A rank is only worth publishing if something was beaten to earn it.
 BADGE_MIN_FIELD = 2
@@ -1591,12 +1615,33 @@ def badge_composite(agg, profiles, meta, scope, types, show_tuned=True, lang=Non
     return rows
 
 
-def _lang_slug(lang):
-    """URL segment for a language name. Not _slug(): that maps C, C# and C++ all
-    onto "c", so a C# entry's badge would sit at .../h1-c.json. The punctuation
-    is spelled out first, which is also how these read aloud."""
-    s = lang.lower().replace("++", "pp").replace("#", "sharp")
-    return re.sub(r"[^a-z0-9._-]+", "-", s).strip("-") or "unknown"
+def _overall(composites):
+    """{entry: overall composite} from [(entry, score)] per family, computeOverall()
+    on the board: the families of OVERALL_SCOPES added up as they are."""
+    total = {}
+    for scope in OVERALL_SCOPES:
+        for fw, score in composites.get(scope, ()):
+            total[fw] = total.get(fw, 0.0) + score
+    return total
+
+
+def overall_rows(agg, profiles, meta):
+    """{entry: (score, rank, of, link)} for the overall composite, every league.
+
+    The rank is taken the way a badge takes it: a standard entry among standard
+    ones, a tuned entry among all of its league (_published_rank)."""
+    out = {}
+    tuned = lambda fw: meta.get(fw, {}).get("mode", "standard") == "tuned"
+    for types in LEAGUES:
+        total = _overall({scope: badge_composite(agg, profiles, meta, scope, types)
+                          for scope in OVERALL_SCOPES})
+        order = sorted(total, key=lambda fw: (-total[fw], fw))
+        standard = [fw for fw in order if not tuned(fw)]
+        for fw in order:
+            field = order if tuned(fw) else standard
+            out[fw] = (total[fw], field.index(fw) + 1, len(field),
+                       _badge_link("all", types, show_tuned=tuned(fw)))
+    return out
 
 
 def _fw_languages(results):
@@ -1913,8 +1958,6 @@ def _view_url(vid):
     return "/" if vid == DEFAULT_SCOPE else "/board/" + (VIEW_SLUG.get(vid) or PROFILE_SLUG.get(vid, vid)) + "/"
 
 
-SCOPE_NAME = {"h1": "HTTP/1.1", "h2": "HTTP/2", "h3": "HTTP/3",
-              "gw": "Gateway", "grpc": "gRPC", "ws": "WebSocket", "db": "Database"}
 # The board's <h1> per family. renderHead() writes the same strings, so the
 # pre-rendered heading and the rendered one match.
 SCOPE_H1 = {"h1": "HTTP/1.1 web server benchmarks", "h2": "HTTP/2 web server benchmarks",
@@ -1923,17 +1966,12 @@ SCOPE_H1 = {"h1": "HTTP/1.1 web server benchmarks", "h2": "HTTP/2 web server ben
             "grpc": "gRPC server benchmarks", "ws": "WebSocket server benchmarks",
             "db": "Database-backed web server benchmarks"}
 OVERALL_H1 = "Overall web server benchmarks"
-# The families the overall composite adds up (OVERALL_FAMS on the board).
-OVERALL_SCOPES = ("h1", "h2", "h3", "grpc", "ws")
 SCOPE_BLURB = {"h1": "all HTTP/1.1 profiles", "h2": "all HTTP/2 profiles",
                "h3": "all HTTP/3 profiles", "gw": "the gateway & production-stack profiles",
                "grpc": "all gRPC profiles", "ws": "all WebSocket profiles",
                "db": "the database profiles"}
-# The board's own default: view=composite, scope=h1, flagship+emerging, tuned
-# shown, useMem and rescale off. Prerendering anything else would show a crawler
-# a page no visitor lands on.
-DEFAULT_SCOPE = "h1"
 DEFAULT_TYPES = ("flagship", "emerging")
+
 
 SITE_DESC = ("Independent webserver benchmarks across every major framework and protocol "
              "(H1, H2, H3, gRPC, WebSocket) in multiple categories.")
@@ -1991,7 +2029,7 @@ def _org_nodes():
          "url": SITE + "/", "logo": SITE + "/favicon.svg",
          "sameAs": ["https://github.com/MDA2AV/HttpArena"]},
         {"@type": "WebSite", "@id": SITE + "/#website", "url": SITE + "/",
-         "name": "HttpArena", "inLanguage": "en",
+         "name": "HttpArena", "alternateName": SITE_ALT_NAME, "inLanguage": "en",
          "publisher": {"@id": SITE + "/#org"}},
     ]
 
@@ -2462,6 +2500,8 @@ def build_rulebook():
         "pages": rule_pages,
         "profiles": profiles,
         "spec": spec,
+        # a December Hackathon entry runs a test that is no profile, by rules of its own
+        "hackathon": {"test": HACKATHON_PROFILE, "url": SITE + HACKATHON_LLMS_URL},
         "meta": {"types": [*CMP_TYPES, "engine", "infrastructure"], "frameworkTypes": list(CMP_TYPES),
                  "modes": ["standard", "tuned"], "axes": list(CMP_AXES),
                  "spec": list(SPEC_SUITES),
@@ -2514,25 +2554,6 @@ def _static_board(rows, fw_lang, round_name, spec=None):
         "efficiency need JavaScript; every entry has "
         'a <a href="/frameworks/">page of its own</a>, and the same rankings are published as '
         'text at <a href="/llms.txt">/llms.txt</a>.')
-
-
-def _faq_html(qa):
-    """The questions as headings and paragraphs. Both halves are already escaped."""
-    return "".join("<h3>%s</h3><p>%s</p>" % (q, a) for q, a in qa)
-
-
-def _faq_text(html):
-    """One answer as text. These are JSON strings, not markup: a <b> and an
-    "&amp;" both reach the reader as themselves."""
-    return _html.unescape(re.sub(r"<[^>]+>", "", html)).strip()
-
-
-def _faq_node(url, qa):
-    """FAQPage over the same pairs the page prints."""
-    return {"@type": "FAQPage", "@id": url + "#faq",
-            "mainEntity": [{"@type": "Question", "name": _faq_text(q),
-                            "acceptedAnswer": {"@type": "Answer", "text": _faq_text(a)}}
-                           for q, a in qa]}
 
 
 def _board_faq(rows, fw_lang, current, round_name, n_profiles, n_entries):
@@ -2890,105 +2911,6 @@ TYPE_LABEL = {"flagship": "Flagship", "emerging": "Emerging",
               "experimental": "Experimental", "engine": "Engine",
               "infrastructure": "Infrastructure"}
 
-# Standard/Tuned is a framework distinction. Engines and reverse proxies have no
-# mode in meta.json, so nothing should claim one on their behalf.
-MODE_TYPES = ("flagship", "emerging", "experimental")
-
-
-def kind_has_mode(kind):
-    return kind in MODE_TYPES
-
-
-# A composite is only comparable inside the league it was taken in. Each league
-# is normalized against its own leader, and the leagues do not all count the
-# same profiles, so 1,644 among engines and 1,732 among frameworks are not two
-# points on one scale: the engine with the lower number can be ahead on every
-# test the two share (#1461). Every page below that orders, ranks or compares
-# entries by composite therefore does it one league at a time.
-#
-# The grouping is LEAGUES, the fields the published ranks were taken in, and a
-# league added there without a name here fails the build rather than quietly
-# landing in somebody else's table.
-_LEAGUE_NAME = {("flagship", "emerging"): "framework", ("engine",): "engine",
-                ("experimental",): "experimental", ("infrastructure",): "infrastructure"}
-LEAGUE_ORDER = [_LEAGUE_NAME[types] for types in LEAGUES]
-_TYPE_LEAGUE = {t: _LEAGUE_NAME[types] for types in LEAGUES for t in types}
-# The heading over a league's table and the first column of it, then the league
-# and one entry of it as a sentence names them. {lang} is where a language goes
-# when there is one to name: "experimental C frameworks", not "C experimental
-# frameworks".
-LEAGUE_HEAD = {"framework": "Frameworks", "engine": "Engines",
-               "experimental": "Experimental frameworks",
-               "infrastructure": "Reverse proxies and static-file servers"}
-LEAGUE_COL = {"framework": "Framework", "engine": "Engine",
-              "experimental": "Framework", "infrastructure": "Server"}
-LEAGUE_MANY = {"framework": "{lang} web frameworks", "engine": "{lang} HTTP engines",
-               "experimental": "experimental {lang} frameworks",
-               "infrastructure": "{lang} reverse proxies and static-file servers"}
-LEAGUE_ONE = {"framework": "{lang} web framework", "engine": "{lang} HTTP engine",
-              "experimental": "experimental {lang} framework",
-              "infrastructure": "{lang} reverse proxy or static-file server"}
-
-
-def _league(kind):
-    """The league an entry of this type is ranked in."""
-    return _TYPE_LEAGUE.get(kind, kind)
-
-
-# A type no league knows has no published rank, so it never reaches a ranking,
-# but it can still sit in a picker. These keep such an entry from failing the
-# build over a label.
-def _league_head(league):
-    return LEAGUE_HEAD.get(league, league.capitalize())
-
-
-def _league_many(league, lang=""):
-    """"Clojure HTTP engines", or "HTTP engines" where no language is named."""
-    fmt = LEAGUE_MANY.get(league, "{lang} " + league + " entries")
-    return " ".join(fmt.replace("{lang}", lang).split())
-
-
-def _league_one(league, lang=""):
-    fmt = LEAGUE_ONE.get(league, "{lang} " + league + " entry")
-    return " ".join(fmt.replace("{lang}", lang).split())
-
-
-def _and(items):
-    """"a", "a and b", "a, b, and c" - the comma before the last "and" matters
-    here, because one of the leagues has an "and" of its own in its name."""
-    items = list(items)
-    if len(items) < 3:
-        return " and ".join(items)
-    return ", ".join(items[:-1]) + ", and " + items[-1]
-
-
-def _by_league(rows):
-    """[(league, rows best first)] in league order, for rows that carry the
-    entry's type second and its composite fourth. Leagues with no row are left
-    out, and a type no league knows keeps a group of its own at the end."""
-    groups = {}
-    for r in rows:
-        groups.setdefault(_league(r[1]), []).append(r)
-    order = LEAGUE_ORDER + sorted(k for k in groups if k not in LEAGUE_ORDER)
-    return [(k, sorted(groups[k], key=lambda r: -r[3])) for k in order if k in groups]
-
-
-def _league_first(rows):
-    """The same rows as one list: league by league, best first inside each."""
-    return [r for _k, rs in _by_league(rows) for r in rs]
-
-
-def _fw_url(fw):
-    return "/frameworks/" + _slug(fw) + "/"
-
-
-def _lang_url(lang):
-    # Under lang/ rather than beside the entries: _lang_slug keeps C, C# and C++
-    # apart, but a language and a framework could still want the same segment.
-    return "/frameworks/lang/" + _lang_slug(lang) + "/"
-
-
-
 
 def _published_rank(scope_entry):
     """The rank to quote for one entry and family: the smallest published field
@@ -3226,8 +3148,8 @@ def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
     links = []
     if m.get("repo"):
         links.append('<li><a href="%s" rel="noopener">Official repository</a></li>' % e(m["repo"]))
-    if m.get("website"):
-        links.append('<li><a href="%s" rel="noopener">Official website</a></li>' % e(m["website"]))
+    if _website(fw, m):
+        links.append('<li><a href="%s" rel="noopener">Official website</a></li>' % e(_website(fw, m)))
     links.append('<li><a href="https://github.com/MDA2AV/HttpArena/tree/main/frameworks/%s" '
                  'rel="noopener">Benchmark implementation</a></li>' % quote(m.get("dir") or fw))
     if lang_url:
@@ -3290,23 +3212,22 @@ def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
     return '<div class="doc-body">' + "".join(out) + "</div>"
 
 
+# ── search titles and descriptions ───────────────────────────────────────────
+# Worded after Search Console and Google autocomplete, not after the board:
+# people search "fastapi benchmark", "how fast is fastapi", "is fastapi faster than
+# flask" and "how fast is rust compared to go". So the texts say what the page is
+# about in general and leave the figures, ranks and protocols to the page. That
+# also keeps them valid in link previews, which are cached for weeks.
+# The <h1> repeats the title and the description of a framework is also its first
+# paragraph, because Google builds title links and snippets from visible text.
+
+
 def _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url="", achievements=(),
-             lang_scopes=None, updated="", has_compare=False, spec=None):
+             lang_scopes=None, updated="", has_compare=False, spec=None, published=()):
     e = _html.escape
     url = SITE + _fw_url(fw)
-    title = f"{fw} performance benchmark & ranking"
-    # the main family when the entry runs it, its first one otherwise. Quoting
-    # whichever rank happens to be best would read as picked, and be picked
-    lead = next((r for r in ranks if r[0] == DEFAULT_SCOPE), ranks[0] if ranks else None)
-    # "web framework" vs "HTTP server" mirrors the wording the lang pages use,
-    # so a search snippet for this entry and for its language list read as the
-    # same vocabulary rather than two different ways of describing one thing.
-    kind_word = "web framework" if kind_has_mode(m.get("type", "emerging")) else "HTTP server"
-    desc = (f"{fw}" + (f" ({lang})" if lang else "") + f" {kind_word} performance: "
-            + (f"ranked {lead[1]} of {lead[2]} in HttpArena, " if lead else "benchmarked in HttpArena, ")
-            + f"compared on throughput, latency, CPU and memory over {len(runs)} runs.")
-    og_desc = (f"{fw}" + (f" ({lang})" if lang else "") + f" {kind_word} performance in HttpArena: "
-               "throughput, latency, CPU and memory, measured on the same machine as every other entry.")
+    kind = m.get("type", "emerging")
+    title, desc = _fw_seo(fw, kind, lang, runs, published)
     graph = [
         {"@type": "WebPage", "@id": url + "#page", "name": title, "description": desc,
          "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
@@ -3335,7 +3256,7 @@ def _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url="", achievem
             + '<meta property="og:type" content="article">'
             + '<meta property="og:site_name" content="HttpArena">'
             + '<meta property="og:title" content="' + e(title) + '">'
-            + '<meta property="og:description" content="' + e(og_desc) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
             + '<meta property="og:url" content="' + url + '">'
             + _og_meta(og_url)
             + _jsonld({"@context": "https://schema.org", "@graph": graph})
@@ -3344,183 +3265,27 @@ def _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url="", achievem
     header = _header("frameworks")
     body = ('<div class="docs-layout one-col"><main class="doc-main">'
             '<article class="doc-wrap">'
-            '<h1 class="doc-title">' + e(fw) + "</h1>"
+            '<h1 class="doc-title">' + e(title) + "</h1>"
             '<div class="sheet-page">'
+            '<div class="doc-body"><p class="lead-answer">' + e(desc) + "</p></div>"
             + _fw_body(fw, m, lang, ranks, runs, round_name, lang_url, achievements,
                        lang_scopes, updated, has_compare, spec)
             + "</div></article></main></div>")
     return head + header + body + _THEME_TOGGLE + "</body></html>"
 
 
-def _lead_scope(scopes):
-    """The family a language's summary is written about: the board's default one
-    where the language has a row in it, the first it has otherwise."""
-    if scopes.get(DEFAULT_SCOPE):
-        return DEFAULT_SCOPE
-    return next((s for s, rows in scopes.items() if rows), None)
+# ── a page per language ──────────────────────────────────────────────────────
+# Written for somebody who picks a framework, not for somebody who knows the
+# board: the answer, one ranking, how the language does against others, and only
+# then the protocols. Composites, leagues and completeness are explained where the
+# board is linked; here a composite is shown as a speed score, its share of the
+# leader of the same league and family, so 100 is the fastest of any language.
 
 
-def _lang_faq(lang, scopes, n_entries, round_name, has_compare=False):
-    """[(question, answer)] for one language, generated from its own rows.
-
-    "fastest <language> web framework" is the question these pages exist to
-    answer, and it is a question people type and assistants get asked. Neither
-    reads a table cell: they quote a sentence. So the answers are written out as
-    sentences, from the same rows the tables are built from, and emitted again
-    as FAQPage data so a machine reading the markup gets the same numbers.
-
-    "Fastest" is the word people use; the composite is what is actually being
-    compared, so each answer names it rather than letting the word stand alone.
-
-    One answer per league. The leader used to be whichever entry of the language
-    had the highest composite, and a composite from the engine league was read
-    off against one from the framework league as if they shared a scale - "Enso
-    scores higher but is an HTTP engine" (#1461). nginx is still not a C web
-    framework, so each league is asked the question it can answer.
-    """
-    e = _html.escape
-    qa = []
-    lead_scope = _lead_scope(scopes)
-    leagues = _by_league(scopes[lead_scope]) if lead_scope else []
-    for n, (league, rows) in enumerate(leagues):
-        fw, _kind, tuned, score, rank, of, _link, _lrank, _lof = rows[0]
-        qa.append((
-            f"What is the fastest {_league_one(league, lang)}?",
-            f"{fw} leads the {_league_many(league, lang)} in HttpArena with a composite "
-            f"score of {score:.0f} on {SCOPE_NAME[lead_scope]}, measured over {round_name}. "
-            + ("The composite sums a normalized score across the profiles of a family, "
-               "where the leader of each profile scores 1,000. " if n == 0 else "")
-            + f"Against every language, {fw} ranks {rank} of {of} in its league."
-            + (" It is a tuned entry, so it is ranked in the field that includes "
-               "tuned configurations." if tuned else "")))
-    if len(leagues) > 1:
-        both = {"framework", "engine"} <= {league for league, _rows in leagues}
-        qa.append((
-            f"Why are {lang} entries ranked in separate leagues?",
-            "HttpArena ranks " + _and(_league_many(league) for league, _rows in leagues)
-            + " apart. Each league is normalized against its own leader, and the leagues do "
-              "not all count the same profiles"
-            + (" - engines are not scored on JSON Compressed, for one" if both else "")
-            + ". A composite from one league is therefore not on the same scale as a composite "
-              "from another, and the higher number across two leagues is not the faster server. "
-              "To set two entries from different leagues against each other, use the "
-            + (f"{lang} head-to-head comparison" if has_compare
-               else "head-to-head comparison across languages")
-            + ", which lines up every test both of them ran."))
-    for scope, rows in scopes.items():
-        if scope == lead_scope or not rows:
-            continue
-        groups = _by_league(rows)
-        if len(groups) == 1:
-            fw, _k, _t, score, rank, of, _l, _lr, _lo = groups[0][1][0]
-            answer = (f"{fw}, with a composite of {score:.0f} on {SCOPE_NAME[scope]} and "
-                      f"{rank} of {of} against all languages in its league.")
-        else:
-            answer = "; ".join(
-                f"among {_league_many(league)}, {rs[0][0]} (composite {rs[0][3]:.0f}, "
-                f"{rs[0][4]} of {rs[0][5]} in that league)" for league, rs in groups)
-            answer = (answer[0].upper() + answer[1:] + ". The leagues are scored separately, "
-                      "so those composites are not on one scale.")
-        qa.append((f"What is the fastest {lang} "
-                   f"{'database-backed' if scope == 'db' else SCOPE_NAME[scope]} server?", answer))
-    qa.append((
-        f"How many {lang} web frameworks are benchmarked?",
-        f"{n_entries} {lang} " + ("entry is" if n_entries == 1 else "entries are")
-        + f" measured, covering {', '.join(SCOPE_NAME[s] for s in scopes) or 'no family'}"
-          f". Every one runs on the same machine, in the same round ({round_name}), "
-          f"against the same profiles."))
-    if leagues:
-        league, rows = leagues[0]
-        fw, rank, of = rows[0][0], rows[0][4], rows[0][5]
-        qa.append((
-            f"Is {lang} fast for web servers?",
-            f"The leading {_league_one(league, lang)}, {fw}, places {rank} of {of} on "
-            f"{SCOPE_NAME[lead_scope]} across every language in its league, so that "
-            f"placing is the honest answer for {lang} at its best rather than for "
-            f"{lang} in general. The tables below show the spread across all "
-            f"{n_entries} " + ("entry" if n_entries == 1 else "entries") + "."))
-    return [(e(q), e(a)) for q, a in qa]
-
-
-def _lang_page(lang, scopes, all_entries, round_name, siblings=(), updated="",
-               has_compare=False, og_url=""):
-    """/frameworks/lang/<language>/ - one language's entries, compared family by family.
-
-    Every number is read out of the badge index, the same source the entry pages
-    read. Nothing is recomputed and no placing is invented: the rows are ordered
-    by composite and the only ranks shown are ones already published elsewhere.
-    A position column would be a third implementation of the ranking, which is
-    exactly what put the entry pages out of step with the badges (#1185).
-    """
-    e = _html.escape
-    url = SITE + _lang_url(lang)
-    title = lang + " web framework benchmarks: performance comparison"
-    n = len(all_entries)
-    faq = _lang_faq(lang, scopes, n, round_name, has_compare)
-    lead_scope = _lead_scope(scopes)
-    # The leagues of the family this page leads with, each best first. Its first
-    # league is the one the opening sentence is about.
-    leagues = _by_league(scopes[lead_scope]) if lead_scope else []
-    # Kept short on purpose: this is the search-snippet and og:description, not
-    # the page. The composite-score sentence with its numbers belongs to the
-    # on-page "answer" paragraph below, which a reader (or an assistant) reaches
-    # after clicking through; stuffing that detail into the tag just makes the
-    # snippet unreadable.
-    desc = (f"Which {lang} web framework is fastest? See the full list of {n} "
-            f"{lang} web frameworks and HTTP servers, compared by performance "
-            f"in a composite score table.")
-    og_desc = (f"The {lang} web frameworks and HTTP servers in HttpArena, compared by "
-               "performance on the same machine.")
-
-    # One table per league, never one per family: a composite is taken against
-    # the leader of the entry's own league, over the profiles that league
-    # counts, so sorting an engine in among the frameworks by that number orders
-    # them by something that is not a comparison (#1461).
-    tables = []
-    for scope, rows in scopes.items():
-        tables.append("<h2 id=\"%s\">%s</h2>" % (scope, e(SCOPE_NAME[scope])))
-        for league, lrows in _by_league(rows):
-            head_cells = ("<tr><th>%s</th><th>Type</th><th>Composite</th>"
-                          "<th>Rank in its league</th><th>Rank among %s</th></tr>"
-                          % (e(LEAGUE_COL.get(league, "Entry")), e(lang)))
-            body = "".join(
-                '<tr><td><a href="%s">%s</a></td><td>%s</td><td>%.0f</td>'
-                '<td><a href="%s">%d of %d</a></td><td>%s</td></tr>'
-                % (_fw_url(fw), e(fw),
-                   e(TYPE_LABEL.get(kind, kind)) + (' <span class="fw-kind">tuned</span>'
-                                                    if tuned else ""),
-                   score, e(link), rank, of,
-                   ("%d of %d" % (lrank, lof)) if lrank else "&mdash;")
-                for fw, kind, tuned, score, rank, of, link, lrank, lof in lrows)
-            tables.append("<h3 id=\"%s-%s\">%s</h3>" % (scope, league, e(_league_head(league)))
-                          + _scroll("<table><thead>" + head_cells + "</thead><tbody>" + body
-                                    + "</tbody></table>"))
-
-    has_tuned = any(r[2] for rows in scopes.values() for r in rows)
-    listed = {fw for rows in scopes.values() for fw, *_ in rows}
-    rest = sorted((fw for fw, _k in all_entries if fw not in listed), key=str.lower)
-    every = "".join('<li><a href="%s">%s</a></li>' % (_fw_url(fw), e(fw))
-                    for fw, _k in sorted(all_entries, key=lambda x: x[0].lower()))
-
-    graph = [
-        {"@type": "CollectionPage", "@id": url + "#page", "name": title, "description": desc,
-         "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
-         "publisher": {"@id": SITE + "/#org"},
-         **({"dateModified": updated} if updated else {})},
-        {"@type": "BreadcrumbList", "@id": url + "#crumbs", "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Frameworks",
-             "item": SITE + "/frameworks/"},
-            {"@type": "ListItem", "position": 2, "name": lang, "item": url}]},
-    ] + ([{"@type": "ItemList", "@id": url + "#ranking-" + league,
-           "name": "%s: %s composite ranking" % (_league_many(league, lang),
-                                                 SCOPE_NAME[lead_scope]),
-           "itemListOrder": "https://schema.org/ItemListOrderDescending",
-           "numberOfItems": len(lrows),
-           "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": r[0],
-                                "url": SITE + _fw_url(r[0])}
-                               for i, r in enumerate(lrows)]}
-          for league, lrows in leagues]
-         + ([_faq_node(url, faq)] if faq else [])) + _org_nodes()
+def _lang_page(lang, og_url, *args):
+    """The document around a language page. What it says comes from language_page.py."""
+    e, url = _html.escape, SITE + _lang_url(lang)
+    title, desc, content, graph = language_page.lang_content(lang, *args)
     head = ('<!doctype html><html lang="en" data-theme=""><head>'
             '<meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -3533,88 +3298,19 @@ def _lang_page(lang, scopes, all_entries, round_name, siblings=(), updated="",
             + '<meta property="og:type" content="website">'
             + '<meta property="og:site_name" content="HttpArena">'
             + '<meta property="og:title" content="' + e(title) + '">'
-            + '<meta property="og:description" content="' + e(og_desc) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
             + '<meta property="og:url" content="' + url + '">'
             + _og_meta(og_url)
-            + _jsonld({"@context": "https://schema.org", "@graph": graph})
+            + _jsonld({"@context": "https://schema.org", "@graph": graph + _org_nodes()})
             + _CSS_LINK
             + "</head>")
-    header = _header("frameworks")
-    # The answer first, in a sentence, before any table. Both a reader skimming
-    # and an assistant summarising take the first paragraph.
-    answer = ""
-    if leagues:
-        league, lrows = leagues[0]
-        fw, _kind, tuned, score, rank, of, link, _lr, _lo = lrows[0]
-        # The other leagues are named with their place in their own field and no
-        # composite: two composites in one sentence read as a comparison, and
-        # these two are not one.
-        others = "".join(
-            ' The leading %s is <a href="%s"><b>%s</b></a>, <a href="%s">%d of %d</a> '
-            'in its own league.'
-            % (e(_league_one(other, lang)), _fw_url(orows[0][0]), e(orows[0][0]),
-               e(orows[0][6]), orows[0][4], orows[0][5])
-            for other, orows in leagues[1:])
-        answer = ('<p class="lead-answer">The fastest %s in HttpArena is '
-                  '<a href="%s"><b>%s</b></a>, with a composite of %.0f on %s &mdash; '
-                  '<a href="%s">%d of %d</a> against every language in its league. '
-                  'Measured over %s, every entry on the same machine.%s%s</p>'
-                  % (e(_league_one(league, lang)), _fw_url(fw), e(fw),
-                     score, e(SCOPE_NAME[lead_scope]),
-                     e(link), rank, of, e(round_name),
-                     " This is a tuned entry." if tuned else "", others))
-    intro = ('<p><a href="%s">Compare any two %s entries profile by profile →</a></p>'
-             % (_compare_url(lang), e(lang)) if has_compare else "")
-    intro += ("<p>Every %s entry in the benchmark, compared on the composite score of each "
-             "family, one table per league. The composite sums a normalized score over the "
-             "profiles of that family, where the leader of each profile scores 1,000, and scales "
-             "the sum by the entry's "
-             '<a href="/docs/scoring/completeness/">completeness factor</a>. '
-             "Frameworks, engines, experimental entries and infrastructure are separate "
-             "leagues: each is normalized against its own leader, and they do not all count the "
-             "same profiles, so a composite compares with the others in its table and with "
-             "nothing outside it. Rank in its league is the entry's place across all languages; rank "
-             "among %s narrows the same field to this language. Both link through to the board "
-             "view they were taken in. "
-             '<a href="/docs/scoring/composite-score/">How the score works</a>.</p>'
-             % (e(lang), e(lang)))
-    if any(len(_by_league(rows)) > 1 for rows in scopes.values()):
-        intro += ('<p>To set two entries from different leagues against each other, '
-                  '<a href="%s">compare them head to head</a>: that table lines up every test '
-                  "both of them ran.</p>"
-                  % (_compare_url(lang) if has_compare else _compare_url(None)))
-    if has_tuned:
-        # Composites are normalized over the whole league either way, so the
-        # score column compares directly inside a table; only the field a rank
-        # is taken in differs, which is why a tuned row's "of" is the larger
-        # number.
-        intro += ("<p>Composite scores compare directly across every row of a table. Ranks do "
-                  "not always share a field: a tuned entry has no place in the standard-only "
-                  "ranking, so its rank is taken from the field that includes tuned "
-                  "entries and counts more of them.</p>")
-    if rest:
-        # "no composite" was wrong for an entry that has one but no publishable
-        # rank; what these are missing is a place in a field worth ranking in.
-        intro += ("<p>%s %s no published rank in any family yet, so %s below the "
-                  "tables only.</p>"
-                  % (", ".join(e(x) for x in rest),
-                     "has" if len(rest) == 1 else "have",
-                     "it is listed" if len(rest) == 1 else "they are listed"))
     body = ('<div class="docs-layout one-col"><main class="doc-main">'
-            '<article class="doc-wrap"><h1 class="doc-title">' + e(title) + "</h1>"
-            '<div class="doc-body sheet-page">' + answer + intro + "".join(tables)
-            + ("<h2 id=\"faq\">Questions</h2>" + _faq_html(faq) if faq else "")
-            + "<h2>Every " + e(lang) + " entry</h2><ul>" + every + "</ul>"
-            + ('<h2>Other languages</h2><p>' + " · ".join(
-                '<a href="%s">%s</a>' % (_lang_url(x), e(x)) for x in siblings if x != lang)
-               + "</p>" if siblings else "")
-            + _updated_line(updated, e(round_name) + " · "
-                            + ('<a href="%s">Compare two %s entries</a> · '
-                               % (_compare_url(lang), e(lang)) if has_compare else "")
-                            + '<a href="/frameworks/">All languages</a> · '
-                              '<a href="/">Open the leaderboard</a>')
-            + "</div></article></main></div>")
-    return head + header + body + _THEME_TOGGLE + "</body></html>"
+            '<article class="doc-wrap"><div class="doc-ctl"><nav class="doc-crumbs" aria-label="Breadcrumb">'
+            '<a href="/frameworks/">Frameworks</a><i>/</i>'
+            '<span aria-current="page">' + e(_seo_lang(lang)) + "</span></nav></div>"
+            '<h1 class="doc-title">' + e(title) + "</h1>"
+            '<div class="doc-body sheet-page">' + content + "</div></article></main></div>")
+    return head + _header("frameworks") + body + _THEME_TOGGLE + "</body></html>"
 
 
 def _fw_index_page(entries, lang_pages=(), updated="", compare_langs=(), og_url=""):
@@ -3698,18 +3394,6 @@ def _fw_index_page(entries, lang_pages=(), updated="", compare_langs=(), og_url=
 # thousand tables with nothing of their own to say.
 
 COMPARE_OUT = GEN / "compare"
-
-
-# The cross-language comparison is addressed as lang=None, from the URL down
-# through _compare_page and into the sitemap and llms.txt lists. One sentinel
-# rather than a parallel set of functions: everything a language page does, the
-# cross-language page does too, with different copy and a wider entry list.
-COMPARE_ALL_SLUG = "all"
-
-
-def _compare_url(lang):
-    """`lang=None` is the comparison across every language."""
-    return "/compare/" + (_lang_slug(lang) if lang else COMPARE_ALL_SLUG) + "/"
 
 
 def _cmp_views(profiles, results, entries):
@@ -4987,13 +4671,14 @@ def build_tiers_page(fw_entries):
 
 
 def build_compare_pages(profiles, results, lang_rows, members_by_lang, compare_langs,
-                        round_name, updated, with_og=False, fw_lang=None, lang_lit=None):
+                        round_name, updated, with_og=False, fw_lang=None, lang_lit=None, fw_dates=None):
     """A head-to-head page per language, the cross-language one, and the index.
 
     `members_by_lang` is every language, not just the ones that earn a page:
     /compare/all/ is built from all of them, which is what gives an entry whose
     language has only one of it somewhere to be compared (#1222).
     """
+    lang_dates = _lang_dates(fw_dates or {}, [(fw, l) for l, ms in members_by_lang.items() for fw, _k in ms])
     if COMPARE_OUT.exists():
         shutil.rmtree(COMPARE_OUT)
     COMPARE_OUT.mkdir(parents=True, exist_ok=True)
@@ -5004,7 +4689,8 @@ def build_compare_pages(profiles, results, lang_rows, members_by_lang, compare_l
         if lang not in compare_langs or len(members) < 2:
             continue
         rows = lang_rows.get(lang, [])
-        page = _compare_page(lang, rows, members, profiles, results, round_name, updated,
+        page = _compare_page(lang, rows, members, profiles, results, round_name,
+                             lang_dates.get(lang, updated),
                              (_compare_url(lang) + "og.png") if with_og else "")
         if not page:
             continue
@@ -5048,7 +4734,8 @@ def build_compare_pages(profiles, results, lang_rows, members_by_lang, compare_l
 
 
 def build_fw_pages(profiles, results, meta, fw_lang, badge_index, achievements,
-                   round_name, with_og, updated="", spec_full=None):
+                   round_name, with_og, updated="", spec_full=None, overall=None,
+                   fw_dates=None):
     """A page per framework that has results, plus the index over them."""
     if FW_OUT.exists():
         shutil.rmtree(FW_OUT)
@@ -5139,8 +4826,9 @@ def build_fw_pages(profiles, results, meta, fw_lang, badge_index, achievements,
             sources += 1
         (dest / "index.html").write_text(
             _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url,
-                     achievements.get(fw, ()), lang_scopes.get(lang), updated,
-                     lang in compare_langs, (spec_full or {}).get(fw)),
+                     achievements.get(fw, ()), lang_scopes.get(lang),
+                     (fw_dates or {}).get(fw, updated),
+                     lang in compare_langs, (spec_full or {}).get(fw), set(named)),
             encoding="utf-8")
         if with_og:
             chips = [(lang, _lang_accent(lang))] if lang else []
@@ -5156,13 +4844,20 @@ def build_fw_pages(profiles, results, meta, fw_lang, badge_index, achievements,
 
     # Per-language summary pages, from the same badge index the entry pages read.
     siblings = sorted(lang_pages, key=str.lower)
+    lang_dates = _lang_dates(fw_dates or {}, [(fw, l) for l, ms in members_by_lang.items() for fw, _k in ms])
+    # the overall composite, in the shape of a family's rows
+    lang_overall = {
+        lang: [(fw, kind, meta[fw].get("mode") == "tuned", *overall[fw])
+               for fw, kind in members_by_lang[lang] if fw in (overall or {})]
+        for lang in siblings}
+    leaders = language_page.league_leaders(lang_scopes, lang_overall)
     for lang in siblings:
         dest = FW_OUT / "lang" / _lang_slug(lang)
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "index.html").write_text(
-            _lang_page(lang, lang_scopes[lang], members_by_lang[lang], round_name,
-                       siblings, updated, lang in compare_langs,
-                       (_lang_url(lang) + "og.png") if with_og else ""), encoding="utf-8")
+            _lang_page(lang, (_lang_url(lang) + "og.png") if with_og else "",
+                       lang_scopes, lang_overall[lang], leaders, meta, members_by_lang[lang],
+                       siblings, lang_dates.get(lang, updated), lang in compare_langs), encoding="utf-8")
         if with_og:
             _og_card(dest / "og.png", "Frameworks", "By language", lang + " web frameworks",
                      "Every " + lang + " entry, compared family by family.",
@@ -5264,11 +4959,7 @@ def build_view_pages(profiles, results, meta, families, fw_lang, round_name, upd
     e = _html.escape
     views = board_views(profiles)
     composite = dict(families)
-    overall = {}
-    for scope in OVERALL_SCOPES:
-        for fw, score in composite.get(scope, ()):
-            overall[fw] = overall.get(fw, 0.0) + score
-    composite["all"] = sorted(overall.items(), key=lambda r: -r[1])
+    composite["all"] = sorted(_overall(composite).items(), key=lambda r: -r[1])
     link = lambda vid, text: '<li><a href="%s">%s</a></li>' % (views[vid], e(text))
     same = "measured on the same machine."
 
@@ -5722,22 +5413,23 @@ def main():
     board = dict(families)[DEFAULT_SCOPE]
     round_name = payload["rounds"]["name"]
 
-    updated = _site_updated()
+    updated, fw_dates = _site_updated(), _entry_dates()
     (fw_entries, n_fw_cards, lang_pages, lang_scopes,
      members_by_lang, compare_langs) = build_fw_pages(profiles, results, meta, fw_lang,
                                                       badge_index, achievements,
                                                       round_name, has_og, updated,
                                                       {n: _spec_full_for(fm, spec_by_dir)
-                                                       for n, fm in frameworks.items()})
+                                                       for n, fm in frameworks.items()},
+                                                      overall_rows(agg, profiles, meta), fw_dates)
     compare_pages, n_cmp_cards = build_compare_pages(
         profiles, results, {l: s.get(DEFAULT_SCOPE, []) for l, s in lang_scopes.items()},
-        members_by_lang, compare_langs, round_name, updated, has_og, fw_lang, lang_scopes)
+        members_by_lang, compare_langs, round_name, updated, has_og, fw_lang, lang_scopes, fw_dates)
     n_sponsors = build_sponsors_page()
     n_hackathon = build_hackathon_page()
     n_tiers = build_tiers_page(fw_entries)
     n_urls, n_dated = write_sitemap(docs_content, fw_entries, lang_pages,
                                     [l for l, _n in compare_pages],
-                                    board_views(profiles).values())
+                                    board_views(profiles).values(), fw_dates)
 
     # og cards go in after build_doc_pages: that one clears site/generated/docs/
     # before it writes, and the per-doc cards live inside it.

@@ -1,0 +1,21 @@
+signal 11: segmentation fault
+
+/lib/x86_64-linux-gnu/libc.so.6(+0x3c050) [0x7ce9aada6050]
+PQstatus()
+/server(+0x36e99) [0x58773cd92e99]
+/server(+0x6a53d) [0x58773cdc653d]
+/server(+0x132c5) [0x58773cd6f2c5]
+/server(+0x48a20) [0x58773cda4a20]
+/server(+0x6ef0) [0x58773cd62ef0]
+/server(+0x46784) [0x58773cda2784]
+/server(+0x3ea85) [0x58773cd9aa85]
+/server(+0x42667) [0x58773cd9e667]
+/server(+0x45fd1) [0x58773cda1fd1]
+/server(+0x1c5fb) [0x58773cd785fb]
+/server(+0x208bf) [0x58773cd7c8bf]
+/server(+0x6e27) [0x58773cd62e27]
+/server(+0x6db7) [0x58773cd62db7]
+/server(+0x9651b) [0x58773cdf251b]
+/server(+0x8e009) [0x58773cdea009]
+/lib/x86_64-linux-gnu/libc.so.6(+0x891f5) [0x7ce9aadf31f5]
+/lib/x86_64-linux-gnu/libc.so.6(+0x1098dc) [0x7ce9aae738dc]

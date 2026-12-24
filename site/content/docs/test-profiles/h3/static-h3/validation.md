@@ -13,3 +13,5 @@ PASS [static-h3 over QUIC] (4/4 2xx, ALPN h3)
 There is no HTTP/3 client in the validator's base image and OpenSSL cannot speak QUIC, so the check runs the same ngtcp2-built `h2load` the benchmark uses, with `--alpn-list=h3`. If that image has not been built the check reports `SKIP` and is counted as skipped. It never passes silently.
 
 This profile previously had no checks of its own and leaned on the HTTP/2 static validation, which only covers an entry that also subscribes to an h2 profile. An entry subscribing to H3 alone ran no assertions at all and still exited 0. Content-Type, response sizes and 404 handling are still asserted over h2 by [HTTP/2 Static Files validation](../../h2/static-h2/validation) for entries that serve both on port 8443.
+
+Path traversal is checked over HTTP/1.1 and HTTP/2 only, by [static-tls](../../h1/static-tls/validation/#path-traversal) and [static-h2](../../h2/static-h2/validation/#path-traversal): `h2load` reports status codes, not bodies, so it cannot see a file come back over QUIC.

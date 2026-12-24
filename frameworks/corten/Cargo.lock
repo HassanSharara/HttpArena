@@ -24,6 +24,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitflags"
+version = "2.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+
+[[package]]
 name = "brotli"
 version = "9.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -70,13 +76,15 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "corten-macros"
-version = "0.5.0"
-source = "git+https://github.com/corten-run/corten?rev=94de1cca002fc29b93875356f5049fed3e49810d#94de1cca002fc29b93875356f5049fed3e49810d"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09d7b3186750e440cc9f66ceed006be04582e4b126244a7e94399e8d2beca205"
 
 [[package]]
 name = "corten-run"
-version = "0.5.0"
-source = "git+https://github.com/corten-run/corten?rev=94de1cca002fc29b93875356f5049fed3e49810d#94de1cca002fc29b93875356f5049fed3e49810d"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f699daa59527965f914632dde9892d028850c83c307ee7ea0fe9086039433ae3"
 dependencies = [
  "brotli",
  "bytes",
@@ -93,6 +101,7 @@ dependencies = [
  "memchr",
  "percent-encoding",
  "pin-project-lite",
+ "rustix",
  "serde",
  "serde_json",
  "serde_path_to_error",
@@ -263,6 +272,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
 name = "matchit"
 version = "0.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -355,6 +370,19 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

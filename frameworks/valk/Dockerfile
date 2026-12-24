@@ -1,8 +1,8 @@
 FROM ubuntu:24.04 AS build
 
-ARG VALK_VERSION=0.11.1
-ARG VALK_SHA256_X64=6497089ddeba43e96683b435b0a1543b5695c9b025de8f0122e6a6ad26f5b52f
-ARG VALK_SHA256_ARM64=a4cce215ea3a92628cd98afced9a5f5749f3f3bf52377702fb373725583dc6ce
+ARG VALK_VERSION=0.12.0
+ARG VALK_SHA256_X64=d266a249baff6d7c783cded225535d182154aa2b2913815f59e0559fdaeadafc
+ARG VALK_SHA256_ARM64=96181c1195feeec3e928da6197ccc6270649484b83985288979801a65e508274
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl gcc libc6-dev \
@@ -28,17 +28,17 @@ COPY valk.json ./
 COPY src ./src
 RUN set -eux; \
     for spec in \
-        "valk-grpc 0.1.6" \
-        "valk-postgres 0.10.2" \
-        "valk-protobuf 0.2.1" \
-        "valk-sql 0.5.0"; do \
+        "valk-grpc 0.1.7" \
+        "valk-postgres 0.11.1" \
+        "valk-protobuf 0.2.3" \
+        "valk-sql 0.5.2"; do \
         set -- $spec; repo="$1"; ver="$2"; \
         mkdir -p "vendor/github-0xlorenz-${repo}/${ver}"; \
         curl -fsSL "https://github.com/0xlorenz/${repo}/archive/refs/tags/${ver}.tar.gz" \
             | tar -xz --strip-components=1 -C "vendor/github-0xlorenz-${repo}/${ver}"; \
     done; \
-    mkdir -p vendor/github-0xlorenz-valk-postgres/0.10.2/vendor; \
-    ln -s /app/vendor/github-0xlorenz-valk-sql vendor/github-0xlorenz-valk-postgres/0.10.2/vendor/github-0xlorenz-valk-sql
+    mkdir -p vendor/github-0xlorenz-valk-postgres/0.11.1/vendor; \
+    ln -s /app/vendor/github-0xlorenz-valk-sql vendor/github-0xlorenz-valk-postgres/0.11.1/vendor/github-0xlorenz-valk-sql
 RUN valk build src -o /server --release --static --cpu native
 
 FROM ubuntu:24.04
