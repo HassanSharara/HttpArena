@@ -495,7 +495,7 @@ functions_builder!{
         // }
         reorder_arrays(&mut json_value,k);
         let mut sender = context.sender();
-        sender.set_header_ef("Content-Type","application/json");
+        // sender.set_header_ef("Content-Type","application/json");
         _=sender.send_json(&json_value).await;
     }
 

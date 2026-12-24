@@ -1734,8 +1734,9 @@ dependencies = [
 
 [[package]]
 name = "water_http"
-version = "4.0.11"
-source = "git+https://github.com/HassanSharara/water_http?rev=8293fbd#8293fbd09b2825ffb4eb74ad16a27ac1022fe9e1"
+version = "4.0.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc3d35dcc1bf2a5583de288a2dfe634b1db900853bf8de67935d159507f084cc"
 dependencies = [
  "brotli",
  "byteorder",
