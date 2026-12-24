@@ -126,9 +126,9 @@ fn load_dataset() -> Vec<DatasetItem> {
     }
 }
 
- static DATASET: OnceLock<Vec<DatasetItem>> = OnceLock::new();
+static DATASET: OnceLock<Vec<DatasetItem>> = OnceLock::new();
 
- fn init_data(items: Vec<DatasetItem>) {
+fn init_data(items: Vec<DatasetItem>) {
     DATASET.set(items).ok().expect("dataset already initialized");
 }
 
@@ -260,13 +260,10 @@ WaterController! {
         }
 
         HEAD => spec => spec_head(context){
-            let mut sender = context.sender();
-            sender.set_header_ef("Content-Type","text/plain");
-              _= sender.send_data_as_final_response( 
-                http::ResponseData::Slice(&[])      
-            );
+         let mut sender = context.sender();
+         sender.set_header_ef("Content-Type","text/plain");
+          _= sender.send_data_as_final_response(http::ResponseData::Slice(&[])).await;
         }
-
         OPTIONS => spec => spec_options(context){
             let mut sender = context.sender();
             sender.set_header_ef("Allow","GET, HEAD, POST, OPTIONS");
@@ -462,12 +459,17 @@ functions_builder!{
 
 
     async fn serve_files(context)(path){
-        let full_path = format!("/static/data/{}",path);
-        let another_path = format!("/static/{path}");
-        let is_file = tokio::fs::try_exists(&full_path).await;
-        let ex = tokio::fs::try_exists(&another_path).await;
-        println!("{full_path} {:?} {another_path} {:?}",is_file,ex);
-         water_http::response!(context file -> &full_path);
+        let full_path = format!("/data/static/{}",path);
+        if full_path.contains("../") {
+            _= context.send_status_code_as_final_response(
+                HttpStatusCode::NOT_FOUND
+            ).await;
+            return
+        }
+         water_http::response!(context file -> &full_path );
+        // => |set| {
+          //  set.when_files_size_should_be_encoded(100);
+         // }
     }
 
 
@@ -525,7 +527,7 @@ functions_builder!{
             };
             let body = context.body_bytes_holder.take().unwrap();
             let mut sender = context.sender();
-            sender.set_header_ef("Content-Type","application/json");
+            sender.set_header_ef("Content-Type","application/octet-stream");
             _=sender.send_data_as_final_response(
                http::ResponseData::Slice(&body)
             ).await;

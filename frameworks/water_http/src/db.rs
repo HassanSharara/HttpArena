@@ -214,8 +214,7 @@ impl DbConnectionPool {
     pub fn get_connection(&self) -> &Rc<PgConnection> {
         let n = self.next.get().wrapping_add(1);
         self.next.set(n);
-       let connection =  &self.connections[n % self.connections.len()];
-        connection
+        &self.connections[n % self.connections.len()]
     }
 
     /// Opens `size` connections, each retried up to 5 times. Connections that
@@ -283,7 +282,8 @@ fn thread_tag() -> String {
 async fn open() -> Result<Rc<DbConnectionPool>, ()> {
     let tag = thread_tag();
     let Some(url) = database_url() else {
-        eprintln!("[db] thread {tag}: DATABASE_URL is not set, queries will fail");
+        let url = std::env::var("DATABASE_URL").unwrap_or("".into());
+        eprintln!("[db] thread {tag}: DATABASE_URL is not set, queries will fail {:?}",url);
         return Err(());
     };
     let max_conn = std::env::var("DATABASE_MAX_CONN")

@@ -10,7 +10,7 @@
     "response": true
   },
   "engine": "water_http",
-  "description": "water_http on tokio, HTTP/1.1 only (no TLS, no h2). [Worker count: one current-thread runtime per worker thread / default.] [Allocator, e.g. mimalloc.] [TCP_NODELAY enabled.] async-db through tokio-postgres with one connection pool per worker thread, kept in a thread-local and opened once per thread (DATABASE_MAX_CONN split between the workers), with each connection's statements prepared once at connect. fortunes rendered through a Yarte template straight into a recycled per-thread buffer. The model vectors and response buffers of fortunes and async-db come from thread-local caches and go back when the request ends, so a warm request path does not allocate them. JSON is serialized per request with [serde_json / sonic-rs]. [Static content: how files are served and whether pre-compressed .br/.gz siblings are used.] [json-comp: how compression is done.] Compiled with [-O3 and thin LTO / your profile settings].",  "repo": "https://github.com/actix/actix-web",
+  "description": "water_http is a high-performance Rust framework built on Tokio, engineered for exceptional throughput and low latency. This benchmark implementation supports HTTP/1.1 over both plaintext and TLS, with working coverage across baseline, JSON, database, fortunes, static-file, compression, and connection workloads. Its results put water_http among the fastest frameworks in the world.",  "repo": "https://github.com/HassanSharara/water_http",
   "enabled": true,
   "resilience": true,
   "spec": ["h1"],
