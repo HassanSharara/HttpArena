@@ -13,7 +13,7 @@
     "lo_mtu": "1500",
     "congestion": "cubic",
     "somaxconn": "65535",
-    "rmem_max": "7500000",
-    "wmem_max": "7500000"
+    "rmem_max": "16777216",
+    "wmem_max": "16777216"
   }
 }

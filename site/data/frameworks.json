@@ -2037,6 +2037,20 @@
       "response": false
     }
   },
+  "nhttp": {
+    "dir": "nhttp",
+    "description": "nhttp: pure-Erlang HTTP/1.1, HTTP/2 and HTTP/3 server. One TLS listener serves h1 and h2 by ALPN and h3 over QUIC on the same port number. A cleartext listener serves h2c with prior knowledge.",
+    "repo": "https://github.com/nomasystems/nhttp",
+    "type": "emerging",
+    "engine": "nhttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": false,
+      "middleware": false,
+      "request": false,
+      "response": true
+    }
+  },
   "nifra-bun": {
     "dir": "nifra-bun",
     "description": "Nifra's typed router and middleware on Bun's native HTTP server through app.listen(), with one reusePort process per available core.",
@@ -3439,6 +3453,20 @@
     "repo": "https://github.com/wycst02/wastnet",
     "type": "experimental",
     "engine": "wastnet",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
+  "water-http": {
+    "dir": "water_http",
+    "description": "water_http is a high-performance Rust framework built on Tokio, engineered for exceptional throughput and low latency. This benchmark implementation supports HTTP/1.1 over both plaintext and TLS, with working coverage across baseline, JSON, database, fortunes, static-file, compression, and connection workloads. Its results put water_http among the fastest frameworks in the world.",
+    "repo": "https://github.com/HassanSharara/water_http",
+    "type": "flagship",
+    "engine": "water_http",
     "mode": "standard",
     "completeness": {
       "routing": true,

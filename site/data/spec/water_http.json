@@ -1,0 +1,496 @@
+{
+  "framework": "water-http",
+  "dir": "water_http",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 113,
+      "total": 170,
+      "warnings": 37,
+      "failed": [
+        {
+          "id": "RFC9112-5.1-OBS-FOLD",
+          "test": "Obs-fold (line folding) must be rejected with 400 or replaced with SP",
+          "expected": "400 (pass), 2xx (warn)",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a75.2",
+          "level": "Must"
+        },
+        {
+          "id": "RFC9110-5.6.2-SP-BEFORE-COLON",
+          "test": "Whitespace between header name and colon must be rejected",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a75",
+          "level": "Must"
+        },
+        {
+          "id": "RFC9112-3-MULTI-SP-REQUEST-LINE",
+          "test": "Multiple spaces between request-line components \u2014 SHOULD reject but MAY parse leniently",
+          "expected": "400 or 2xx; close/timeout = warn",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73",
+          "level": "Should"
+        },
+        {
+          "id": "RFC9112-7.1-MISSING-HOST",
+          "test": "Request without Host header must be rejected with 400",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "RFC9112-3-MISSING-TARGET",
+          "test": "Request line with no target (space but no path) must be rejected",
+          "expected": "400, close, or timeout = warn; 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73",
+          "level": "Should"
+        },
+        {
+          "id": "RFC9112-5-HEADER-NO-COLON",
+          "test": "Header line without colon must be rejected",
+          "expected": "400 or close; 2xx = warn",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a75",
+          "level": "Should"
+        },
+        {
+          "id": "RFC9110-5.4-DUPLICATE-HOST",
+          "test": "Duplicate Host headers with different values must be rejected",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-DUPLICATE-HOST-SAME",
+          "test": "Duplicate Host headers with identical values must be rejected",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-USERINFO",
+          "test": "Host header with userinfo (user@host) must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-PATH",
+          "test": "Host header with path component must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-LEADING-CRLF",
+          "test": "One empty line (CRLF) before the request-line \u2014 server SHOULD ignore it",
+          "expected": "2xx (pass); 400 or close (warn)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-METHOD-CASE",
+          "test": "Lowercase method 'get' \u2014 methods are case-sensitive per RFC",
+          "expected": "400/405/501 or 2xx; close/timeout = warn",
+          "got": "404, connection left open",
+          "rfc": "RFC 9110 \u00a79.1",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-POST-NO-CL-NO-TE",
+          "test": "POST with neither Content-Length nor Transfer-Encoding \u2014 implicit zero-length body",
+          "expected": "2xx or close (pass), 411 (warn)",
+          "got": "400, connection left open",
+          "rfc": "RFC 9112 \u00a76.3",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-EMPTY-ABSOLUTE-FORM",
+          "test": "Empty Host with an absolute-form target \u2014 the authority comes from the target, and Host must be ignored",
+          "expected": "2xx (pass), 400 or close (warn)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-REQUEST-LINE-TAB",
+          "test": "Tab as request-line delimiter \u2014 SHOULD reject but MAY parse on whitespace",
+          "expected": "400 or 2xx; close/timeout = warn",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-UNKNOWN-METHOD",
+          "test": "Unrecognized method should be rejected with 501 or 405",
+          "expected": "501 (pass); 405, 400, close or 2xx (warn)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9110 \u00a79.1",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-DATE-HEADER",
+          "test": "Origin server must include Date header in responses",
+          "expected": "2xx with Date header",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a76.6.1",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-VERSION-CASE",
+          "test": "HTTP version is case-sensitive \u2014 lowercase 'http' must be rejected",
+          "expected": "400, close, or timeout = warn; 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a72.3",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-SPACE-IN-TARGET",
+          "test": "Whitespace inside request-target is invalid",
+          "expected": "400, close, or timeout = warn; 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-OBS-FOLD-ECHO",
+          "test": "Obs-fold must be rejected with 400 or replaced with SP before the value is used (checked via /echo)",
+          "expected": "400 (pass), unfolded to \"first second\" (warn)",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a75.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-WHITESPACE-BEFORE-HEADERS-ECHO",
+          "test": "A whitespace-preceded line after the request-line must be rejected or ignored, never processed as a field (checked via /echo)",
+          "expected": "400 or close (pass), line ignored (warn), line processed (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must",
+          "note": "Whitespace-preceded line was processed as a header field (X-Injected reached the application)"
+        },
+        {
+          "id": "COMP-NUL-IN-VALUE-ECHO",
+          "test": "NUL in a field value must be rejected or replaced with SP before further processing (checked via /echo)",
+          "expected": "400 or close (pass), replaced with SP (warn), NUL passed through (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a75.5",
+          "level": "Must",
+          "note": "Accepted; the application saw X-Nul = \"a\\0b\""
+        },
+        {
+          "id": "COMP-BARE-CR-IN-VALUE-ECHO",
+          "test": "Bare CR in a field value must be treated as invalid or replaced with SP (checked via /echo)",
+          "expected": "400 or close (pass), replaced with SP (warn), CR passed through (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must",
+          "note": "Accepted; the application saw X-Cr = \"a\\rb\""
+        },
+        {
+          "id": "COMP-EXPECT-100-NO-WAIT",
+          "test": "With Expect: 100-continue, the server must answer (100 or a final status) without waiting for the body",
+          "expected": "100 Continue or a final status before the body is sent",
+          "got": "no response, timed out",
+          "rfc": "RFC 9110 \u00a710.1.1",
+          "level": "Must",
+          "note": "No response while the body was withheld \u2014 server waited for the content"
+        },
+        {
+          "id": "COMP-HEAD-CL-MATCHES-GET",
+          "test": "Content-Length in a HEAD response, if sent, must equal the length of the GET response content",
+          "expected": "HEAD Content-Length absent or equal to GET content length",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a78.6",
+          "level": "Must",
+          "note": "HEAD Content-Length 0, but GET content is 11 octets"
+        },
+        {
+          "id": "SMUG-DUPLICATE-CL",
+          "test": "Duplicate Content-Length with different values must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a78.6",
+          "level": "Must",
+          "note": "Used second CL (10 bytes)"
+        },
+        {
+          "id": "SMUG-TE-TRAILING-SPACE",
+          "test": "Transfer-Encoding: 'chunked ' (trailing space) must not be treated as chunked",
+          "expected": "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Used TE (decoded chunked body)"
+        },
+        {
+          "id": "SMUG-TE-SP-BEFORE-COLON",
+          "test": "Transfer-Encoding with space before colon must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a75",
+          "level": "Must",
+          "note": "Used CL (ignored TE variant)"
+        },
+        {
+          "id": "SMUG-TECL-PIPELINE",
+          "test": "TE.CL conflict \u2014 Transfer-Encoding: chunked + conflicting Content-Length",
+          "expected": "400 or close preferred; 2xx acceptable",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "May"
+        },
+        {
+          "id": "SMUG-TE-DOUBLE-CHUNKED",
+          "test": "Transfer-Encoding: chunked, chunked with CL is ambiguous",
+          "expected": "400 or close (pass), 501 (pass), chunked framing + close (warn), CL framing or kept open (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Should",
+          "note": "Used TE (decoded chunked body)"
+        },
+        {
+          "id": "SMUG-TE-CASE-MISMATCH",
+          "test": "Transfer-Encoding: Chunked (capital C) with CL \u2014 case-insensitive is valid",
+          "expected": "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Should",
+          "note": "Used TE (decoded chunked body)"
+        },
+        {
+          "id": "SMUG-TE-HTTP10",
+          "test": "Transfer-Encoding in an HTTP/1.0 request \u2014 faulty framing; the connection must close after the response",
+          "expected": "400 or close (pass), 2xx + close (warn)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Body: hello-bananas"
+        },
+        {
+          "id": "SMUG-BARE-CR-HEADER-VALUE",
+          "test": "Bare CR in header value must be rejected or replaced with SP",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-LEADING-COMMA",
+          "test": "Transfer-Encoding with leading comma (, chunked) \u2014 RFC says empty list elements MUST be ignored",
+          "expected": "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a75.6.1",
+          "level": "Should",
+          "note": "Used TE (decoded chunked body)"
+        },
+        {
+          "id": "SMUG-TE-TRAILING-COMMA",
+          "test": "Transfer-Encoding: chunked, \u2014 trailing comma produces empty list element",
+          "expected": "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a75.6.1",
+          "level": "Should",
+          "note": "Used TE (decoded chunked body)"
+        },
+        {
+          "id": "SMUG-MULTIPLE-HOST-COMMA",
+          "test": "Host header with comma-separated values must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a77.2",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-CLTE-CONN-CLOSE",
+          "test": "CL+TE conflict \u2014 server MUST close connection after responding",
+          "expected": "400, or 2xx + close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 follow-up GET returned 200"
+        },
+        {
+          "id": "SMUG-TECL-CONN-CLOSE",
+          "test": "TE+CL conflict (reversed order) \u2014 server MUST close connection after responding",
+          "expected": "400, or 2xx + close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 follow-up GET returned 200"
+        },
+        {
+          "id": "SMUG-CLTE-DESYNC",
+          "test": "CL.TE desync \u2014 leftover bytes after the body boundary may be interpreted as the next request",
+          "expected": "400, or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200, kept connection open \u2014 follow-up GET returned 200"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-GET",
+          "test": "CL.TE desync \u2014 embedded GET in body; multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-GET-CL-PLUS",
+          "test": "CL.TE desync with malformed Content-Length (+N) \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-GET-CL-NON-NUMERIC",
+          "test": "CL.TE desync with non-numeric Content-Length (N<alpha>) \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-GET-TE-OBS-FOLD",
+          "test": "CL.TE desync with obs-folded Transfer-Encoding \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "400, connection left open",
+          "rfc": "RFC 9112 \u00a75.2",
+          "level": "Must",
+          "note": "MULTIPLE RESPONSES: observed 2 HTTP status lines (embedded GET likely executed)"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-HEAD",
+          "test": "CL.TE desync \u2014 embedded HEAD in body; multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-GET-TE-TRAILING-SPACE",
+          "test": "CL.TE desync with TE trailing space \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-GET-TE-LEADING-COMMA",
+          "test": "CL.TE desync with TE leading comma \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-CLTE-SMUGGLED-GET-TE-CASE-MISMATCH",
+          "test": "CL.TE desync with TE case mismatch \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-TE-DUPLICATE-HEADERS-SMUGGLED-GET",
+          "test": "TE.TE + CL ambiguity with embedded GET \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 MUST-close violated (no extra response observed)"
+        },
+        {
+          "id": "SMUG-TECL-SMUGGLED-GET",
+          "test": "TE.CL desync via chunk-size prefix trick \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "MULTIPLE RESPONSES: observed 2 HTTP status lines (embedded GET likely executed)"
+        },
+        {
+          "id": "SMUG-DUPLICATE-CL-SMUGGLED-GET",
+          "test": "CL.CL ambiguity with embedded GET \u2014 multiple responses indicate request boundary confusion",
+          "expected": "400, or close (no extra response)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a78.6",
+          "level": "Must",
+          "note": "Accepted with 200 \u2014 duplicate Content-Length not rejected"
+        },
+        {
+          "id": "SMUG-TECL-DESYNC",
+          "test": "TE.CL desync \u2014 chunked terminator before CL boundary, leftover bytes smuggled",
+          "expected": "400, or close",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must",
+          "note": "Unexpected response: none"
+        },
+        {
+          "id": "SMUG-OPTIONS-TE-OBS-FOLD",
+          "test": "OPTIONS with TE obs-fold and CL present \u2014 server must reject or close after response",
+          "expected": "400, or 2xx + close",
+          "got": "200, connection closed",
+          "rfc": "RFC 9112 \u00a75.2",
+          "level": "Must",
+          "note": "Accepted with 200 but kept connection open \u2014 follow-up GET returned no response"
+        },
+        {
+          "id": "MAL-NUL-IN-URL",
+          "test": "NUL byte in URL should be rejected",
+          "expected": "400 or close (pass), 505 (warn); 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-NON-ASCII-URL",
+          "test": "Non-ASCII bytes (UTF-8 \u00e9) in URL must be rejected",
+          "expected": "400 or close; 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-NUL-IN-HEADER-VALUE",
+          "test": "NUL byte in header value should be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-H2-PREFACE",
+          "test": "HTTP/2 connection preface sent to HTTP/1.1 server must be rejected",
+          "expected": "400/505/close/timeout",
+          "got": "404, connection left open",
+          "level": "NotApplicable"
+        }
+      ]
+    }
+  }
+}
