@@ -15,5 +15,6 @@ Adding a framework to HttpArena takes a few steps: create a Dockerfile, add meta
   {{< card link="pull-requests" title="Pull Requests" subtitle="From opening a pull request to its merge: validation, benchmarks, the review, and /submit when you are done." icon="flag" >}}
   {{< card link="benchmark-queue" title="Benchmark Queue" subtitle="How a run asked for on your pull request is approved, queued and ordered, and when it starts." icon="clock" >}}
   {{< card link="reviewing" title="Reviewing an Entry" subtitle="How a pull request is reviewed, the signs worth a closer look, and the review server agents use at http-arena.com/mcp." icon="clipboard-check" >}}
+  {{< card link="review-checks" title="Review Checks" subtitle="The checks a review goes through, one by one: what passes, what fails and where to look. Go through them before you open a pull request." icon="clipboard-check" >}}
   {{< card link="badges" title="README Badge" subtitle="Publish your entry's rank in your own README - one live badge per protocol family." icon="badge-check" >}}
 {{< /cards >}}

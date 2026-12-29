@@ -10,9 +10,11 @@ let id = 0;
 
 // what the biggest answers may weigh, in bytes, with room for the docs to grow: an agent pays for every
 // word (docs/decisions.md). The checklist was 51 KB and the profile 16 KB when the tools printed whole
-// pages. A tuned entry gets two lines on a profile, Standard's for its code and Tuned's for its settings.
-const BUDGET_CHECKLIST = 22_000;
-const BUDGET_CHECKLIST_TUNED = 33_000;
+// pages. A tuned entry gets Tuned's line on a profile, and the checks for its code, which Standard binds.
+// The checks replaced most of the rules' lines (12 KB for all of them) and are what makes a review measurable. Claude Code
+// warns about an MCP answer of 10,000 tokens and cuts one off at 25,000, so no checklist goes past some 8,000.
+const BUDGET_CHECKLIST = 32_000;
+const BUDGET_CHECKLIST_TUNED = 32_000;
 const BUDGET_PROFILE = 10_000;
 
 async function rpc(method, params) {
@@ -88,12 +90,12 @@ await check("review_guide is the reviewing page, with no footer", async () => {
     return error ?? has(text, "Reviewing an Entry", "/docs/add-framework/reviewing/", "Violation", "Reclassify") ?? hasNot(text, "Rules as published from commit", "then profile for each");
 });
 
-await check("entry_rules is a checklist: each page's link once, a line per rule, the box lines as they are, a verdict", async () => {
+await check("entry_rules is a checklist: each page's link once, a line per check and per rule without one, the box lines as they are, a verdict", async () => {
     const { error, text } = await call("entry_rules", { meta });
     if (error) return error;
     const allEntries = "### Every Entry (every entry): https://http-arena.com/docs/add-framework/implementation-rules/all-entries/\n";
-    return has(text, `(rules of commit ${book.commit.slice(0, 12)})`, allEntries, "- `all-entries#build-from-pinned-sources`: ",
-               "- `standard#use-framework-level-apis`: ", "- `frameworks#tls-and-quic`: ", "- `frameworks#completeness`: ",
+    return has(text, `(rules of commit ${book.commit.slice(0, 12)})`, allEntries, "- `pinned-images`: ", " (`all-entries#build-from-pinned-sources`)\n",
+               " (`standard#use-framework-level-apis`)\n", " (`frameworks#tls-and-quic`)\n", "- `frameworks#completeness`: ",
                "### Standard (framework entries; a tuned entry's code too): ", `- \`json-tls\`: ${line("json-tls", "standard")}\n`,
                "`completeness` is missing", "## Verdict", "Verdict: approve | changes | reclassify", "[Violation|Reclassify|Bug|Note] <rule-id> <file:line>",
                "[Violation, follow-up]")
@@ -136,24 +138,38 @@ await check("entry_rules holds an experimental entry to its mode, like every fra
     const { error, text } = await call("entry_rules", { meta: experimental });
     if (error) return error;
     if (text.includes(line("json-tls", "engine"))) return "an engine rule bound";
-    return has(text, "framework entry, experimental tier, standard mode", "- `standard#use-framework-level-apis`: ", "- `frameworks#coverage`: ", `- \`json-tls\`: ${line("json-tls", "standard")}`);
+    return has(text, "framework entry, experimental tier, standard mode", "- `framework-apis`: ", "- `frameworks#coverage`: ", `- \`json-tls\`: ${line("json-tls", "standard")}`);
 });
 
 await check("entry_rules holds a tuned entry to Standard's implementation and adds Tuned's configuration", async () => {
     const tuned = JSON.stringify({ display_name: "x", language: "Go", engine: "x", type: "flagship", mode: "tuned", description: "d",
                                    repo: "r", enabled: true, tests: ["json-tls"], maintainers: ["m"], completeness: {} });
     const { error, text } = await call("entry_rules", { meta: tuned });
-    return error ?? has(text, "- `standard#use-framework-level-apis`: ", "- `tuned#what-tuned-relaxes`: ", "A tuned entry's code is bound by each box's Standard line",
-                        `- \`json-tls\`:\n  - Standard: ${line("json-tls", "standard")}\n  - Tuned: ${line("json-tls", "tuned")}\n`);
+    return error ?? has(text, "- `framework-apis`: ", "- `json-library`: ", "- `project-commits`: ", "A tuned entry's code is bound by each box's Standard line",
+                        `- \`json-tls\`: ${line("json-tls", "tuned")}\n`)
+        // what Tuned relaxes
+        ?? hasNot(text, "- `settings-at-default`", "- `stable-versions`", "- `build-options`");
 });
 
 await check("entry_rules asks once about the scored profiles a framework entry misses of the families it enters", async () => {
     const partial = JSON.stringify({ display_name: "x", language: "Go", engine: "x", type: "emerging", mode: "standard", description: "d",
                                      repo: "r", enabled: true, tests: ["baseline-h2", "echo-ws"], maintainers: ["m"], completeness: { routing: false } });
     const { error, text } = await call("entry_rules", { meta: partial });
-    return error ?? has(text.slice(text.indexOf("## To check"), text.indexOf("## Rules")), "HTTP/2 without static-h2, baseline-h2c, json-h2c; WebSocket without echo-ws-pipeline",
+    return error ?? has(text.slice(text.indexOf("## About this entry"), text.indexOf("## Checks")), "HTTP/2 without static-h2, baseline-h2c, json-h2c; WebSocket without echo-ws-pipeline",
                         "says routing is not done")
         ?? (text.split("Coverage: ").length === 2 ? null : "more than one line on coverage");
+});
+
+await check("the checks fit the entry: its profiles, its type, and whether it is new", async () => {
+    const [known, fresh] = await Promise.all([call("entry_rules", { meta }), call("entry_rules", { meta, isNew: true })]);
+    return known.error ?? fresh.error ?? has(known.text, "- `static-handler`: ", "- `json-library`: ")
+        ?? hasNot(known.text, "- `template-engine`", "- `websocket-api`", "- `json-compression`", "- `module-in-server`", "- `family-coverage`")
+        ?? has(fresh.text, "- `family-coverage`: ");
+});
+
+await check("rule answers several ids at once, and says which it does not know", async () => {
+    const { error, text } = await call("rule", { id: "all-entries#compute-every-response, nope, json#standard" });
+    return error ?? has(text, "## Compute every response", "No rule 'nope'", "its box: ");
 });
 
 await check("entry_rules sends a hackathon entry to the hackathon's rules", async () => {
@@ -307,7 +323,7 @@ await check("entry_rules splits problems from what to check, names reference pag
     const { error, text } = await call("entry_rules", { meta: plain });
     if (error) return error;
     if (text.includes("#the-cache-is-the-server-s-own")) return "static rules bound without a static profile";
-    return has(text, "## To check", "The tier: the pull request gives public evidence", "who owns `repo`", "Read the dependency manifest",
+    return has(text, "## About this entry", "The tier: the pull request gives public evidence", "who owns `repo`", "Read the dependency manifest",
                "Rule: `standard#use-standard-libraries-and-drivers`", "Reference, for rule(id) where the review needs it: ", "`meta-json#fields`");
 });
 

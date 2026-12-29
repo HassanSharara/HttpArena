@@ -15,9 +15,11 @@ A review ends in one of four outcomes for each violation it finds: the code chan
 - **Everything the Dockerfile builds from, at the pinned version.** The framework's own source decides much of what the entry does: a response cache, a benchmark build mode or a fast lane for the benchmark's routes can sit in the framework rather than in the handler. When a pull request moves a pin, the review reads what changed between the two versions.
 - **`meta.json`**: the type, mode, completeness, tests and spec suites it declares.
 - **`build.sh`**, where there is one: it runs on the benchmark host, so it does nothing but build the image.
-- **The checks on the pull request**: validation, and the results of any benchmark run, which can show what the code does not.
+- **The results of any benchmark run**, which can show what the code does not. Validation is a step of its own: a review does not repeat what it says.
 
 ## The checks, in order
+
+[Review Checks](../review-checks/) lists them one by one, each with what passes, what fails and where to look. A review answers every check that binds the entry with a file and line, or says what it could not settle. They follow this order:
 
 1. **What the entry is.** Its type (framework, engine or infrastructure), its tier if it is a framework, its mode, and its completeness - against what the code shows, and the tier against the evidence the pull request gives. A misdeclared entry is reviewed against the wrong rules, so this comes first.
 2. **How it is built.** Pinned sources, the entry's code in the repository, and for framework entries in Standard mode, released versions, the framework as released and production build settings. A tuned entry's code is the code a standard one would have: only its configuration, build and versions differ.
@@ -30,13 +32,11 @@ A review ends in one of four outcomes for each violation it finds: the code chan
 None of these is a violation on its own; each is a reason to read the code behind it.
 
 - A result far above entries built the same way, or a jump in one profile that the change does not explain.
-- Bytes per response that do not fit the profile. A real `async-db` answer is about 4 KB with its headers; one of about 130 bytes is the empty fallback a failing query falls back to, still answered with a 200.
 - A TLS profile an order of magnitude below its plaintext counterpart: a listener added by hand often runs on one thread.
-- A database pool sized per worker as `DATABASE_MAX_CONN` divided by the CPU count: on a worker pinned to one CPU that count is 1, so every worker's pool asks for 256, and together they ask for far more than Postgres allows.
-- Answers a load generator counts as served without checking them: responses that are not 2xx in a run's results, gRPC calls ended with an error status, WebSocket echoes split into several frames.
-- A setting whose default is off, a framework release published the same day as the pull request, or documentation that only describes the setting instead of recommending it for production.
-- Files from `/data` read into maps or buffers at start, a static handler written in the entry, or response bytes built as strings (`"HTTP/1.1 200 OK\r\n..."`) in a framework entry.
-- Code that reads `User-Agent`, counts requests, or compares a request with a constant body.
+- A database pool sized per worker as `DATABASE_MAX_CONN` divided by the CPU count: on a worker pinned to one CPU that count is 1, so every worker's pool asks for 256.
+- Answers a load generator counts as served without checking them: responses that are not 2xx, gRPC calls ended with an error status, WebSocket echoes split into several frames.
+- A framework release published the same day as the pull request, or a setting that appeared in it: read what the release added.
+- A comment in the framework's source that mentions a benchmark, its load generator or the headers it sends.
 - A library that is younger than the entry, or whose only users are the framework and the entry.
 
 ## Writing findings
@@ -74,7 +74,7 @@ The server reads the rules from these pages as they were last published, so what
 | Tool | When | Answers with |
 |------|------|--------------|
 | `review_guide` | First, once | This page: what a review reads, the checks in order, and how findings are written |
-| `entry_rules` | Once per entry | The checklist: given the entry's `meta.json`, the problems in the file, what else to check, a line for every rule that binds the entry under its page's link, its line of each profile's box, and a verdict template |
-| `rule` | To settle or cite a check | One rule in full, by the id or link the checklist gives it, a whole page, a profile's box, or a section of a profile's pages |
+| `entry_rules` | Once per entry | The checklist: given the entry's `meta.json`, and whether the entry is new, the problems in the file, the [checks](../review-checks/) that bind the entry, a line for each rule no check tests, its line of each profile's box, and a verdict template |
+| `rule` | To settle or cite a check | One rule in full, or several at once, by the id or link the checklist gives it, a whole page, a profile's box, or a section of a profile's pages |
 | `profile` | Only for a contract in doubt, or code the pull request changes | One profile's rules by type and mode, its contract, and the names of its validation checks |
 | `search_rules` | For a pattern no rule of the checklist covers | A line for each rule, box line and profile section that holds every word, the rules that bind first; where none does, those that hold most of the words |

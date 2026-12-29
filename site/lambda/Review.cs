@@ -6,20 +6,20 @@
 // The rules are the Knowledge Base. scripts/gen_leaderboard_data.py writes them into the site as
 // rules.json: each rule page cut at its `##` headings, with the sentence each rule opens with;
 // every profile's rules by type and mode, and its Implementation Guidelines and Validation page cut
-// at their headings; the /spec route's; the review procedure (add-framework/reviewing/); and what
-// meta.json may hold. The publish workflow puts it online with the rest of the site. Nothing here
+// at their headings; the /spec route's; the review procedure (add-framework/reviewing/); the checks
+// that test the rules (add-framework/review-checks/); and what meta.json may hold. The publish workflow puts it online with the rest of the site. Nothing here
 // holds a rule of its own, so a rule changes in the docs and reaches agents with the next publish,
 // with no version of this lambda saved for it.
 //
-// An agent pays for every word it is sent, so the answers are short: entry_rules is a checklist, a
-// line per rule under its page's link, and the full text of a rule, a section or a profile is one
-// call away. A page can bind only the entries running some profiles (rules_profiles), and a page of
+// An agent pays for every word it is sent, so the answers are short: entry_rules is a checklist, the
+// checks that bind the entry and a line per rule that no check tests, and the full text of a rule, a
+// section or a profile is one call away. A page can bind only the entries running some profiles (rules_profiles), and a page of
 // reference is named rather than listed (rules_index). rules.json is read once per publish that
 // changes it: the book is kept with the SHA-256 of the file it came from.
 //
 //   review_guide          first, once: the procedure
 //   entry_rules(meta)     once per entry: the checklist
-//   rule(id)              a rule's full text, to settle or cite a check
+//   rule(id)              the full text of one rule or of several, to settle or cite a check
 //   profile(name)         only for a contract in doubt or code the pull request changes
 //   search_rules(query)   a pattern no rule of the checklist covers
 
@@ -31,6 +31,9 @@ public sealed record Book(string Site, string Commit, RuleSection Review, RulePa
 {
     /// <summary>The December Hackathon's test, and where its rules are.</summary>
     public HackathonTest Hackathon { get; init; }
+
+    /// <summary>The checks that test the rules; none in a rules.json from before there were any.</summary>
+    public ReviewCheck[] Checks { get; init; } = [];
 
     /// <summary>Every profile, and the /spec route.</summary>
     public IEnumerable<ProfileRules> AllProfiles => Profiles.Append(Spec);
@@ -101,6 +104,10 @@ public sealed record Scoring(bool Framework, bool Engine, bool Infrastructure);
 /// <summary>A test that is no profile of the board, and the page with its rules.</summary>
 public sealed record HackathonTest(string Test, string Url);
 
+/// <summary>How to test a rule: whom it binds (a scope as a page has it, but "standard" is standard mode alone here), only a
+/// new entry where New is set, only entries running one of Profiles where it names any, and the id of the rule.</summary>
+public sealed record ReviewCheck(string Id, string Group, string Scope, bool New, string[] Profiles, string Rule, string Text);
+
 /// <summary>What meta.json may hold.</summary>
 public sealed record MetaFields(string[] Types, string[] FrameworkTypes, string[] Modes, string[] Axes, string[] Spec, string[] Keys, string Url);
 
@@ -111,8 +118,8 @@ public static class Review
 {
     private const string Instructions =
         "Rules for reviewing pull requests to HttpArena (github.com/http-arena/HttpArena) that add or change a benchmark entry. " +
-        "Call review_guide first, once. Then call entry_rules once per entry, with its meta.json: the checklist, a line per rule that binds it. " +
-        "Read a rule's full text with rule(id) to settle or cite a check. Call profile only for a profile whose code the pull request adds or changes, or whose contract is in doubt. " +
+        "Call review_guide first, once. Then call entry_rules once per entry, with its meta.json: the checks that bind it, each to be answered with a file and line. " +
+        "Read the full text of a rule with rule(id), several at once if need be, before you report a violation of it. Call profile only for a profile whose code the pull request adds or changes, or whose contract is in doubt. " +
         "Cite every finding by its rule's link. Where the rules leave a case open, say so instead of deciding it. " +
         "Never write a slash followed by the word benchmark in a pull request comment: the repository starts a benchmark run on that text anywhere in a comment, " +
         "so quote the gRPC path benchmark.BenchmarkService/GetSum and the database URL without the slash in front.";
@@ -164,6 +171,9 @@ public sealed class ReviewTools(Rulebook rulebook)
     // the documents search_rules names where none holds every word: the best of them say where to look
     private const int MaxPartial = 10;
 
+    // how many rules one call of rule answers
+    private const int MaxRules = 8;
+
     // a word's hits in a body count up to this many: a long page saying it often is no better a match
     private const int MaxBodyHits = 3;
 
@@ -174,6 +184,7 @@ public sealed class ReviewTools(Rulebook rulebook)
     private static readonly Regex LinkTarget = new(@"\]\([^)\s]+\)");
 
     private const string Verdict = "Verdict: approve | changes | reclassify\n" +
+                                   "Then the ids of the checks that failed or stayed open; every other check passed or does not apply.\n" +
                                    "Then a line per finding: [Violation|Reclassify|Bug|Note] <rule-id> <file:line>: <what the code does> → <what resolves it>\n" +
                                    "One already on main that the pull request neither adds nor touches holds nothing back: [Violation, follow-up]\n";
 
@@ -197,7 +208,8 @@ public sealed class ReviewTools(Rulebook rulebook)
 
     [Tool(ReadOnly = true, Idempotent = true)]
     [Summary("Call it once per entry, with its meta.json: the checklist.")]
-    public async ValueTask<string> EntryRules([Summary("The entry's frameworks/<name>/meta.json, as it is in the pull request"), MaxLength(65536)] string meta)
+    public async ValueTask<string> EntryRules([Summary("The entry's frameworks/<name>/meta.json, as it is in the pull request"), MaxLength(65536)] string meta,
+                                              [Summary("true when the pull request adds the entry: some rules bind new entries only")] bool isNew = false)
     {
         var book = await rulebook.GetAsync();
 
@@ -240,11 +252,13 @@ public sealed class ReviewTools(Rulebook rulebook)
             AppendFindings(text, problems, book);
         }
 
-        text.Append("## To check\n\n");
-        text.Append("- Whether its type, mode and completeness fit the code: the first check of the review.\n");
+        text.Append("## About this entry\n\n");
+        text.Append("- Whether its type, mode and completeness fit the code: settle this first, as the wrong type means the wrong checks.\n");
         AppendFindings(text, checks, book);
 
-        AppendChecklist(text, entry, book);
+        var covered = AppendChecks(text, entry, isNew, book);
+
+        AppendChecklist(text, entry, covered, book);
         AppendBoxes(text, entry, book);
 
         text.Append("## Verdict\n\n").Append(Verdict);
@@ -303,12 +317,41 @@ public sealed class ReviewTools(Rulebook rulebook)
     }
 
     [Tool(ReadOnly = true, Idempotent = true)]
-    [Summary("Call it for a rule's full text, to settle or cite a check.")]
-    public async ValueTask<string> Rule([Summary("A rule's id or link as entry_rules gives it (standard#use-framework-level-apis), a page's key (all-entries), a profile's id for its box (json, or json#tuned for one line), or a link into a profile's pages"), MaxLength(512)] string id)
+    [Summary("Call it for a rule's full text, to settle or cite a check. Takes several ids at once.")]
+    public async ValueTask<string> Rule([Summary("A rule's id or link as entry_rules gives it (standard#use-framework-level-apis), a page's key (all-entries), a profile's id for its box (json, or json#tuned for one line), or a link into a profile's pages. Several, up to 8, with commas between them"), MaxLength(1024)] string id)
     {
         var book = await rulebook.GetAsync();
 
-        var wanted = id.Trim();
+        var ids = id.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+
+        if (ids.Count <= 1)
+        {
+            return Lookup(book, ids.FirstOrDefault() ?? "");
+        }
+
+        if (ids.Count > MaxRules)
+        {
+            throw new ProviderException(ResponseStatus.BadRequest, $"Give at most {MaxRules} ids at once.");
+        }
+
+        var texts = ids.Select(one =>
+        {
+            // one id that is wrong does not cost the others
+            try
+            {
+                return Lookup(book, one).TrimEnd();
+            }
+            catch (ProviderException e)
+            {
+                return e.Message;
+            }
+        });
+
+        return string.Join("\n\n---\n\n", texts) + "\n";
+    }
+
+    private static string Lookup(Book book, string wanted)
+    {
 
         if (wanted.Length == 0)
         {
@@ -387,7 +430,7 @@ public sealed class ReviewTools(Rulebook rulebook)
                        .ToList();
 
         throw new ProviderException(ResponseStatus.NotFound,
-                                    $"No rule '{id}'. " + (near.Count > 0 ? $"Close: {string.Join(", ", near)}. " : "") +
+                                    $"No rule '{wanted}'. " + (near.Count > 0 ? $"Close: {string.Join(", ", near)}. " : "") +
                                     "Ids look like standard#use-framework-level-apis; search_rules finds rules by word.");
     }
 
@@ -582,10 +625,40 @@ public sealed class ReviewTools(Rulebook rulebook)
         text.Append('\n');
     }
 
-    /// <summary>Every rule that binds the entry, by its id, as the sentence it opens with, under its page's link; the pages of reference by their ids.</summary>
-    private static void AppendChecklist(StringBuilder text, Declared entry, Book book)
+    /// <summary>The checks that bind the entry, under their groups, each with the id of the rule it tests; the ids of those rules.</summary>
+    private static HashSet<string> AppendChecks(StringBuilder text, Declared entry, bool isNew, Book book)
     {
-        text.Append("## Rules\n\nrule(id) gives a rule's full text. Its link is its page's, with the #anchor of its id.\n\n");
+        var bound = book.Checks.Where(c => entry.IsBoundBy(c, isNew, book)).ToList();
+
+        if (bound.Count == 0)
+        {
+            return [];
+        }
+
+        text.Append("## Checks (").Append(bound.Count).Append(")\n\n")
+            .Append("Answer every one: pass, fail, open or not applicable, with the file and line that shows it. The rule a check tests is in brackets; read it with rule(id) before you call a fail a violation.\n\n");
+
+        foreach (var group in bound.GroupBy(c => c.Group))
+        {
+            text.Append("### ").Append(group.Key).Append("\n\n");
+
+            foreach (var check in group)
+            {
+                text.Append("- `").Append(check.Id).Append("`: ").Append(check.Text).Append(" (`").Append(check.Rule).Append("`)\n");
+            }
+
+            text.Append('\n');
+        }
+
+        return bound.Select(c => c.Rule).ToHashSet();
+    }
+
+    /// <summary>Every rule that binds the entry and that no check tests, by its id, as the sentence it opens with, under its page's link;
+    /// the pages of reference by their ids.</summary>
+    private static void AppendChecklist(StringBuilder text, Declared entry, HashSet<string> covered, Book book)
+    {
+        text.Append("## Rules\n\nrule(id) gives a rule's full text. Its link is its page's, with the #anchor of its id.")
+            .Append(covered.Count > 0 ? " Listed below a page are the rules on it that no check above tests.\n\n" : "\n\n");
 
         var reference = new List<RulePage>();
 
@@ -597,10 +670,17 @@ public sealed class ReviewTools(Rulebook rulebook)
                 continue;
             }
 
-            text.Append("### ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append("): ").Append(page.Url).Append("\n\n");
+            text.Append("### ").Append(page.Title).Append(" (").Append(ScopeLabel(page.Scope)).Append("): ").Append(page.Url).Append('\n');
 
             // the text above a page's first heading introduces its rules and states none of its own
-            foreach (var rule in page.Rules.Where(r => r.Anchor.Length > 0))
+            var untested = page.Rules.Where(r => r.Anchor.Length > 0 && !covered.Contains(r.Id)).ToList();
+
+            if (untested.Count > 0)
+            {
+                text.Append('\n');
+            }
+
+            foreach (var rule in untested)
             {
                 text.Append("- `").Append(rule.Id).Append("`: ").Append(rule.Check ?? rule.Title).Append('\n');
             }
@@ -639,6 +719,7 @@ public sealed class ReviewTools(Rulebook rulebook)
 
         text.Append(key switch
         {
+            "tuned" when book.Checks.Length > 0 => "A tuned entry's code is bound by each box's Standard line too, which the checks above test where the box does not repeat it: rule(\"<profile>#standard\") reads it. ",
             "tuned" => "A tuned entry's code is bound by each box's Standard line, its configuration by the Tuned line; one line alone is both. ",
             "infrastructure" => "Where a box has no infrastructure line, its engine line binds. ",
             _ => ""
@@ -692,7 +773,7 @@ public sealed class ReviewTools(Rulebook rulebook)
         {
             text.Append(": no line for ").Append(entry.Type ?? "this type").Append(" entries; the rules above apply.\n");
         }
-        else if (bound == "tuned" && profile.Rules.TryGetValue("standard", out var code) && code != rule)
+        else if (bound == "tuned" && !book.Checks.Any(c => c.Profiles.Contains(profile.Id)) && profile.Rules.TryGetValue("standard", out var code) && code != rule)
         {
             // a tuned entry's implementation is Standard's; its tuned rule adds only configuration (tuned.md)
             text.Append(":\n  - Standard: ").Append(code).Append("\n  - Tuned: ").Append(rule).Append('\n');
@@ -1083,6 +1164,12 @@ public sealed class Declared
             _ => false
         };
     }
+
+    /// <summary>Whether a check binds the entry. Unlike a page's, its "standard" leaves tuned entries out: what binds both modes says framework.</summary>
+    public bool IsBoundBy(ReviewCheck check, bool isNew, Book book)
+        => IsBoundBy(check.Scope, book) && (check.Scope != "standard" || Mode != "tuned")
+           && (!check.New || isNew)
+           && (check.Profiles is not { Length: > 0 } || check.Profiles.Any(Tests.Contains));
 
     /// <summary>Which rule of a profile's box binds the entry: its mode for a framework, else its type.</summary>
     public string RuleKey(Book book)

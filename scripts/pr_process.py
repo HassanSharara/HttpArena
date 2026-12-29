@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The pull request process: the welcome comment, /review and /submit.
 
-A pull request that changes an entry goes through four things, in any order and as often as its
-author likes: validation (validate.yml, on every push), benchmarks (/benchmark, the queue), a
-review (/review) and the submission (/submit), which checks the other three and hands the pull
-request to the maintainers with a label. site/content/docs/add-framework/pull-requests.md is the
-contributor's side of it.
+A pull request that changes an entry goes through four things, as often as its author likes:
+validation (validate.yml, on every push), a review (/review), benchmarks (/benchmark, the queue)
+and the submission (/submit), which checks the other three and hands the pull request to the
+maintainers with a label. The order is a recommendation: first correct, then measured.
+site/content/docs/add-framework/pull-requests.md is the contributor's side of it.
 
   welcome   pr-process.yml, when a pull request is opened: the comment explaining the process.
   sync      pr-process.yml, on a push: takes the label away when a submitted entry changed.
@@ -321,13 +321,13 @@ def welcome_text(change: Change) -> str:
         bench = f"`/benchmark -f {change.entries[0]}`"
     return f"""## Thanks for your pull request! 👋
 
-You decide when it is ready for the maintainers. Until then, use these as often as you like, in any order:
+You decide when it is ready for the maintainers. Until then, use these as often as you like. It is best to get the entry correct first, and then measure it:
 
 | Step | How | What happens |
 |---|---|---|
 | **Validate** | runs on every push | Checks that the entry answers every test it subscribes to correctly |
-| **Benchmark** | {bench}, add `-t <test>` for a single test | Joins the [benchmark queue](https://http-arena-queue.genhttp.run/), then posts the results and commits them to this pull request |
 | **Review** | `/review` | An agent checks the code against the [rules]({DOCS}/implementation-rules/) and posts what it found |
+| **Benchmark** | {bench}, add `-t <test>` for a single test | Joins the [benchmark queue](https://http-arena-queue.genhttp.run/), then posts the results and commits them to this pull request |
 | **Submit** | `/submit` | Checks that everything is in place and hands the pull request to the maintainers |
 
 {kind}
@@ -401,10 +401,11 @@ def bundle(number: int, target: Path) -> bool:
         "description": pull["body"] or "", "entries": change.entries, "new_entries": change.new, "removed_entries": change.removed,
         "files_outside_the_entries": change.outside}, indent=2, ensure_ascii=False))
     write("changes.diff", git("diff", "--no-ext-diff", "--no-textconv", change.base, change.head, "--", ".", ":(exclude)site/data", ":(exclude)site/static/logs"))
-    write("validation.json", json.dumps(validation(change), indent=2))
     write("siblings.json", json.dumps(siblings(change), indent=2, ensure_ascii=False))
     results = [c for c in comments if (c.get("user") or {}).get("login") == BOT and "## Benchmark Results" in (c.get("body") or "")[:20000]]
-    write("benchmarks.md", "\n\n---\n\n".join(f"Posted {c['created_at']}\n\n{c['body']}" for c in results[-3:]) or "No benchmark has been run on this pull request.\n")
+    # neither the validation nor a missing benchmark: /submit checks both, and a review usually comes before they are done
+    if results:
+        write("benchmarks.md", "\n\n---\n\n".join(f"Posted {c['created_at']}\n\n{c['body']}" for c in results[-3:]))
     # what comment() needs, kept apart from the files the agent is given
     (target.parent / "review-state.json").write_text(json.dumps({"sha": change.head, "trees": change.trees}), encoding="utf-8")
     return True
@@ -418,7 +419,7 @@ def clean(text, limit: int = 1500) -> str:
     """A text by the agent, which read what the pull request's author wrote, made safe to post in a list or a table."""
     text = " ".join(str(text or "").split())
     if len(text) > limit:
-        text = text[:limit] + "…"
+        text = text[:limit].rsplit(" ", 1)[0] + "…"
     # a comment quoting a benchmark command would start a run, and a mention would notify somebody
     text = re.sub(r"/(?=(benchmark|spec|resilience|review|submit)\b)", "/\u200b", text)
     text = re.sub(r"@(?=[A-Za-z0-9])", "@\u200b", text)
@@ -452,37 +453,54 @@ def verdict_of(review: dict) -> str:
 
 
 def requests_of(review: dict) -> list[tuple[str, dict]]:
-    return [(e["entry"], c) for e in review["entries"] for c in e["classification"] if not c["fits"]]
+    return [(e["entry"], c) for e in review["entries"] for c in e["classification"]]
 
 
 TITLES = {"failed": "❌ Review: needs work", "remarks": "✅ Review: passed, with remarks", "passed": "✅ Review: passed"}
 
 
+def open_checks(review: dict) -> list[str]:
+    """What the agent could not settle and a check it failed, unless a finding or a request already says it."""
+    found = []
+    for e in review["entries"]:
+        named = {c for item in e["findings"] + e["classification"] for c in item["checks"]}
+        found += [f"{code(c['check'])} ({clean(e['entry'], 64)}): {clean(c['evidence'], 250)}" for c in e["checks"]
+                  if c["result"] in ("open", "fail") and c["check"] not in named]
+    return found
+
+
+def finding_line(f: dict) -> str:
+    # what is on main already is for another pull request, so its fix stays in the artifact
+    fix = f" → {clean(f['resolution'], 250)}" if f["resolution"] and not f["follow_up"] else ""
+    return f"- {KINDS[f['kind']]} at {code(f['location'])}: {clean(f['problem'], 450)}{fix}{rule_link(f['rule'])}\n"
+
+
 def review_text(review: dict, state: dict, run_url: str) -> str:
+    """What somebody has to act on or decide. What the agent found to be fine stays in its answer, the review-result artifact."""
     verdict = verdict_of(review)
     requests = requests_of(review)
     out = [marker("review", {"verdict": verdict, "requests": len(requests), "sha": state["sha"], "trees": state["trees"]}),
-           f"## {TITLES[verdict]}\n\n{clean(review['summary'], 3000)}\n"]
+           f"## {TITLES[verdict]}\n\n{clean(review['summary'], 300)}\n"]
     if requests:
-        out.append("\n### 🏷️ Request to the maintainers: classification\n\nThis does not fail the review. A maintainer decides.\n\n")
-        out += [f"- `{clean(entry, 64)}`, **{clean(c['aspect'], 40)}**: declared {code(c['declared'])}, looks like {code(c['assessed'])}. {clean(c['reason'])}\n" for entry, c in requests]
+        out.append("\n**🏷️ Request to the maintainers: classification** (does not fail the review)\n\n")
+        out += [f"- `{clean(entry, 64)}`, **{clean(c['aspect'], 40)}**: declared {code(c['declared'])}, looks like {code(c['assessed'])}. {clean(c['reason'], 300)}\n" for entry, c in requests]
+    several = len(review["entries"]) > 1
+    order = list(KINDS)
+    later = []
     for entry in review["entries"]:
-        out.append(f"\n### `{clean(entry['entry'], 64)}`\n\n")
-        order = list(KINDS)
-        for f in sorted(entry["findings"], key=lambda f: (f["follow_up"], order.index(f["kind"]))):
-            later = " (already on `main`, does not hold this back)" if f["follow_up"] else ""
-            fix = f" → {clean(f['resolution'])}" if f["resolution"] else ""
-            out.append(f"- {KINDS[f['kind']]}{later} at {code(f['location'])}: {clean(f['problem'])}{fix}{rule_link(f['rule'])}\n")
-        if not entry["findings"]:
-            out.append("No findings.\n")
-        if entry["classification"]:
-            out.append("\n<details><summary>Classification</summary>\n\n| | Declared | Fits | Why |\n|---|---|---|---|\n")
-            out += [f"| {clean(c['aspect'], 40)} | {cell(code(c['declared']))} | {'yes' if c['fits'] else 'see request'} | {cell(clean(c['reason']))} |\n" for c in entry["classification"]]
-            out.append("\n</details>\n")
-    if review["not_checked"]:
-        out.append("\n<details><summary>Not checked</summary>\n\n" + "".join(f"- {clean(n)}\n" for n in review["not_checked"]) + "\n</details>\n")
-    after = "Fix the violations and comment `/review` again." if verdict == "failed" else "If your pull request is ready, comment `/submit`."
-    foot = (f"\n---\n{after} This is an automated review of commit `{state['sha'][:9]}` ([log]({run_url})), and it can be wrong: "
+        findings = sorted(entry["findings"], key=lambda f: order.index(f["kind"]))
+        for follow_up, target in ((False, out), (True, later)):
+            lines = [finding_line(f) for f in findings if f["follow_up"] == follow_up]
+            if lines:
+                target += [f"\n**`{clean(entry['entry'], 64)}`**\n\n" if several else "\n", *lines]
+    if later:
+        count = sum(f["follow_up"] for e in review["entries"] for f in e["findings"])
+        out += [f"\n<details><summary>Already on <code>main</code>, does not hold this back ({count})</summary>\n", *later, "\n</details>\n"]
+    unsettled = open_checks(review)
+    if unsettled:
+        out.append(f"\n<details><summary>Checks left open or failed without a finding ({len(unsettled)})</summary>\n\n" + "".join(f"- {line}\n" for line in unsettled) + "\n</details>\n")
+    after = "Fix the violations and comment `/review` again." if verdict == "failed" else "Next, benchmark it if you have not yet, then comment `/submit`."
+    foot = (f"\n---\n{after} Automated review of `{state['sha'][:9]}` against the [review checks]({DOCS}/review-checks/) ([log]({run_url})). It can be wrong: "
             "if you disagree, say so in a comment. The maintainers have the last word.\n")
     body = "".join(out)
     if len(body) > MAX_COMMENT:

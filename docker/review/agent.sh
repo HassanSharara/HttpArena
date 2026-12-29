@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Inside the container: one review of what is mounted at /review, its answer as JSON on stdout.
+# Inside the container: one review of what is mounted at /review, as one JSON event per line on stdout, the
+# answer last. progress.py reads them.
 set -euo pipefail
 
 # WebFetch has a small model read the pages, and Hetzner's API knows no Claude names
@@ -20,5 +21,5 @@ exec claude -p "Review pull request #${PR_NUMBER:?}." \
   --tools "Read,Grep,Glob,Bash,WebFetch" \
   --allowedTools "Read,Grep,Glob,Bash,WebFetch,mcp__http-arena" \
   --permission-mode dontAsk \
-  --output-format json \
+  --output-format stream-json --verbose \
   --json-schema "$(cat /opt/review/schema.json)"

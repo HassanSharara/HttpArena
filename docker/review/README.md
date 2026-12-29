@@ -10,8 +10,10 @@ directory and starts two containers:
   framework sources, and no secret.
 - **the proxy**: nginx, which holds the Hetzner token and passes on model requests only.
 
-The agent answers in the form of `schema.json`. `scripts/pr_process.py comment` computes the verdict
-from the findings and posts it.
+`progress.py` shows in the job's log what the agent reads and says while it works, and keeps its answer,
+which has the form of `schema.json`. `scripts/pr_process.py comment` computes the verdict
+from the findings and posts it, without the parts that only confirm something: those stay in the
+`review-result` artifact.
 
 ## The token
 

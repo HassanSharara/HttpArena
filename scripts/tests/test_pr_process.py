@@ -21,11 +21,11 @@ def bot(body):
 
 
 def finding(**changes):
-    return {"kind": "violation", "follow_up": False, "rule": "", "location": "a.py:1", "problem": "It caches.", "resolution": "Do not.", **changes}
+    return {"checks": ["no-kept-answers"], "kind": "violation", "follow_up": False, "rule": "", "location": "a.py:1", "problem": "It caches.", "resolution": "Do not.", **changes}
 
 
-def review(*findings, classification=(), entry="alpha"):
-    return {"complete": True, "summary": "S", "not_checked": [], "entries": [{"entry": entry, "classification": list(classification), "findings": list(findings)}]}
+def review(*findings, classification=(), checks=(), entry="alpha"):
+    return {"complete": True, "summary": "S", "entries": [{"entry": entry, "checks": list(checks), "classification": list(classification), "findings": list(findings)}]}
 
 
 class Repository(unittest.TestCase):
@@ -173,8 +173,7 @@ class BundleTests(Repository):
         self.git("sparse-checkout", "set", "scripts")
         pull = {"title": "t", "body": None, "user": {"login": "u"}, "html_url": "h"}
         target = self.tmp / "review" / "bundle"
-        with mock.patch.object(p, "fetch", return_value=(pull, change)), mock.patch.object(p, "comments_of", return_value=[]), \
-             mock.patch.object(p, "validation", return_value=None):
+        with mock.patch.object(p, "fetch", return_value=(pull, change)), mock.patch.object(p, "comments_of", return_value=[]):
             self.assertTrue(p.bundle(7, target))
         self.assertEqual((target / "pr/frameworks/alpha/main.py").read_text(), "1")
         link = target / "pr/frameworks/alpha/link"
@@ -182,6 +181,9 @@ class BundleTests(Repository):
         self.assertEqual(link.read_text(), "/proc/self/environ")
         self.assertFalse((target / "main/frameworks/alpha/main.py").exists())
         self.assertTrue((target / "main/frameworks/alpha/meta.json").exists())
+        # /submit checks both, so the agent has nothing to say about them
+        self.assertFalse((target / "context/validation.json").exists())
+        self.assertFalse((target / "context/benchmarks.md").exists())
         self.assertEqual(json.loads((target / "context/siblings.json").read_text())["alpha"][0]["directory"], "beta")
         self.assertEqual(json.loads((target.parent / "review-state.json").read_text())["trees"], change.trees)
         self.assertEqual(self.git("status", "--porcelain"), "")
@@ -194,7 +196,7 @@ class ReviewCommentTests(unittest.TestCase):
         return p.review_text(answer, self.STATE, "https://run")
 
     def test_the_verdict_follows_the_findings(self):
-        wrong_mode = {"aspect": "mode", "declared": "standard", "assessed": "tuned", "fits": False, "reason": "r"}
+        wrong_mode = {"checks": ["settings-documented"], "aspect": "mode", "declared": "standard", "assessed": "tuned", "reason": "r"}
         for answer, verdict in ((review(), "passed"), (review(finding()), "failed"), (review(finding(follow_up=True)), "remarks"),
                                 (review(finding(kind="bug")), "remarks"), (review(classification=[wrong_mode]), "remarks")):
             self.assertEqual(p.verdict_of(answer), verdict)
@@ -213,8 +215,35 @@ class ReviewCommentTests(unittest.TestCase):
         self.assertNotIn("](https://evil", after)
         self.assertIn("`List<T>`", after)
 
+    def test_what_asks_for_nothing_is_left_out(self):
+        fine = {"check": "pinned-images", "result": "pass", "evidence": "Unchanged."}
+        text = self.text(review(finding(kind="note", problem="New."), finding(follow_up=True, problem="Old.", resolution="Later."), checks=[fine]))
+        self.assertNotIn("Later.", text)
+        self.assertNotIn("Unchanged.", text)
+        self.assertNotIn("left open", text)
+        shown, folded = text.split("<details>")
+        self.assertIn("New.", shown)
+        self.assertNotIn("Old.", shown)
+        self.assertIn("Old.", folded)
+
+    def test_a_check_left_open_or_failed_without_a_finding_is_shown(self):
+        checks = [{"check": c, "result": r, "evidence": e} for c, r, e in
+                  (("no-kept-answers", "open", "Told."), ("tls-library", "open", "No source."), ("contract", "fail", "No finding."))]
+        text = self.text(review(finding(), checks=checks))
+        self.assertIn("left open or failed without a finding (2)", text)
+        self.assertIn("No source.", text)
+        self.assertIn("No finding.", text)
+        self.assertNotIn("Told.", text)
+
+    def test_several_entries_are_told_apart(self):
+        answer = review(finding(), entry="alpha")
+        self.assertNotIn("**`alpha`**", self.text(answer))
+        answer["entries"] += review(entry="beta")["entries"]
+        self.assertIn("**`alpha`**", self.text(answer))
+        self.assertNotIn("beta", self.text(answer))
+
     def test_a_long_review_still_fits(self):
-        text = self.text(review(*[finding(problem="x" * 1400) for _ in range(100)]))
+        text = self.text(review(*[finding(problem="x" * 1400) for _ in range(200)]))
         self.assertLess(len(text), 65000)
         self.assertIn("The maintainers have the last word", text)
 
@@ -230,6 +259,43 @@ class ReviewCommentTests(unittest.TestCase):
                       {"structured_output": review(entry="other")}, {"structured_output": review(finding(kind="crime"))}):
             with self.assertRaises(ValueError):
                 read(wrong)
+
+
+class ProgressTests(unittest.TestCase):
+    """docker/review/progress.py, between the agent and the job's log."""
+
+    def run_with(self, *lines):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = Path(tmp) / "result.json"
+            done = subprocess.run([sys.executable, "-I", str(ROOT / "docker/review/progress.py"), str(result)],
+                                  input="\n".join(l if isinstance(l, str) else json.dumps(l) for l in lines).encode(), capture_output=True, check=True)
+            return done.stdout.decode(), json.loads(result.read_text(encoding="utf-8")) if result.exists() else None
+
+    def test_shows_the_steps_and_keeps_the_answer(self):
+        def says(*parts):
+            return {"type": "assistant", "message": {"content": list(parts)}}
+        answer = {"type": "result", "subtype": "success", "num_turns": 3, "structured_output": review()}
+        log, kept = self.run_with(
+            {"type": "system", "subtype": "init", "model": "m", "mcp_servers": [{"name": "http-arena", "status": "connected"}]},
+            {"type": "system", "subtype": "api_retry", "attempt": 1, "max_retries": 10, "error_status": 529, "error": "overloaded"},
+            says({"type": "tool_use", "name": "mcp__http-arena__rule", "input": {"id": "all-entries"}}),
+            says({"type": "tool_use", "name": "Read", "input": {"file_path": "/review/a.cs"}}),
+            says({"type": "text", "text": "Fine.\n::error::x\n##[error]y\x1b[31m"}),
+            {"type": "user", "message": {"content": "a plain text"}},
+            "not json", "[]", answer)
+        self.assertEqual(kept, answer)
+        self.assertIn("Started with m (http-arena connected)", log)
+        self.assertIn("529 overloaded", log)
+        self.assertIn("→ rule all-entries", log)
+        self.assertIn("→ Read /review/a.cs", log)
+        self.assertIn("not json", log)
+        self.assertNotIn("##[", log)
+        self.assertNotIn("\x1b", log)
+        for shown in log.splitlines():
+            self.assertRegex(shown, r"^\[\d\d:\d\d\] ")
+
+    def test_without_an_answer_there_is_no_result(self):
+        self.assertIsNone(self.run_with("claude: failed")[1])
 
 
 class SubmitCommentTests(Repository):

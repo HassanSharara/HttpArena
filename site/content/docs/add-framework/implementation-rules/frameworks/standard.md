@@ -48,6 +48,7 @@ Build options are settings too. A compile-time option the framework ships off an
 - Worker/thread counts matching available CPU cores
 - Connection pool sizes for the environment
 - The framework's documented release build
+- Switching request logging off, which [every entry does](/docs/add-framework/implementation-rules/all-entries/#keep-request-logging-off)
 - Compiling for the instruction set of the CPU the server runs on (`-march=native`, `-C target-cpu=native`), as a JIT does
 
 **Not allowed:**

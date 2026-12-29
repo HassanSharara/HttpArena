@@ -57,6 +57,10 @@ Optimizing for a kind of request is fine: a faster path for a `GET` without a bo
 
 Sizing workers, tables, pools or heaps in proportion to the CPUs, file descriptors and memory the container gets is adapting to the environment, not recognizing the profile, and so is starting a database client because `DATABASE_URL` is set. Switching to a different setup because a limit is present - or because it is large or small - is recognizing the profile.
 
+## Keep request logging off
+
+An entry writes no log line per request: a run sends millions of requests, and their logs would flood the storage of the benchmark host. Switching request or access logs off at run time is expected in every type and mode and needs no documentation or justification. Messages at startup and on errors are fine.
+
 ## Declare what the entry is
 
 `meta.json` describes the entry as it is, and the entry's README says where it departs from the documented way of the framework or server it is built on: settings other than the defaults, CPU pinning or affinity, and any patch to the framework. `meta.json` gives its `type`, its framework `mode`, its `completeness`, and the `language` and `engine` it runs on. The departures are proposed in the pull request with a sentence of justification each, and a review may change them. A disagreement is settled before the entry merges. See [meta.json](/docs/add-framework/meta-json/) for the fields and [Implementation Rules](/docs/add-framework/implementation-rules/) for what each type and mode means.

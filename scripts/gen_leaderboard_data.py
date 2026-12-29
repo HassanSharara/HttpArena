@@ -2260,7 +2260,7 @@ def write_llms_txt(tree, content, families, fw_lang, current, round_name, profil
 # on it, and a section opens with its rule: that first sentence is the rule's line in an
 # entry's checklist. Every profile's type-rules box, and its Implementation Guidelines and
 # Validation page cut at their headings, go beside them, and add-framework/reviewing/ is the
-# procedure. site/lambda/Review.cs serves the published file to agents; nothing in it is
+# procedure and add-framework/review-checks/ how each rule is tested. site/lambda/Review.cs serves the published file to agents; nothing in it is
 # written anywhere else.
 
 RULE_SCOPES = ("all", "framework", "standard", "tuned", "engine", "infrastructure")
@@ -2270,6 +2270,7 @@ PROFILE_RUN_SECTIONS = {"parameters", "scoring", "what-it-measures", "what-is-me
                         "what-this-test-measures", "checked-while-the-benchmark-runs",
                         "running-locally", "try-it"}
 RULE_REVIEW = "add-framework/reviewing"
+RULE_CHECKS = "add-framework/review-checks"
 RULE_META = "add-framework/meta-json"
 RULE_SPEC = "test-profiles/compliance/implementation"
 TYPE_RULE_LABELS = (("standard", "Standard"), ("tuned", "Tuned"), ("engine", "Engine"),
@@ -2379,6 +2380,39 @@ def _opening_sentence(md):
     masked = re.sub(code, lambda m: "x" * len(m.group(0)), text)
     end = re.search(r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)[.!?](?=\s|$)", masked)
     return text[:end.end()] if end else text
+
+
+# one check: "- **id** (whom it binds): how to test it. Rule: [title](link)"
+CHECK_LINE = re.compile(r"- \*\*([a-z0-9-]+)\*\* \(([^)]+)\): (.+?) Rule: \[[^\]]+\]\(([^)\s]+)\)$")
+CHECK_SCOPE = re.compile(r"(new )?(every entry|framework|standard|tuned|engine|infrastructure)(?: on (`[^`]+`(?:, `[^`]+`)*))?$")
+
+
+def _review_checks(md, rule_pages, profiles):
+    """The checks of add-framework/review-checks/, each with whom it binds and the id of the rule it
+    tests. A line that is no check, a rule that is not there and a profile that is none end the run:
+    an agent would otherwise go without the check, and nobody would notice."""
+    links = {r["url"]: r["id"] for p in rule_pages for r in p["rules"]}
+    links.update({p["url"]: p["id"] for p in reversed(profiles)})
+    known = {p["id"] for p in profiles}
+    out, group = [], ""
+    for line in md.split("\n"):
+        if line.startswith("## "):
+            group = line[3:].strip()
+        elif group and line.strip():
+            check = CHECK_LINE.match(line)
+            scope = check and CHECK_SCOPE.match(check[2])
+            if not scope:
+                raise SystemExit(f"{RULE_CHECKS}: not a check: {line[:100]}")
+            tests = re.findall(r"`([^`]+)`", scope[3] or "")
+            if set(tests) - known:
+                raise SystemExit(f"{RULE_CHECKS}: {check[1]} names no profile: {', '.join(sorted(set(tests) - known))}")
+            if check[4] not in links:
+                raise SystemExit(f"{RULE_CHECKS}: {check[1]} links no rule: {check[4]}")
+            if any(c["id"] == check[1] for c in out):
+                raise SystemExit(f"{RULE_CHECKS}: a second check named {check[1]}")
+            out.append({"id": check[1], "group": group, "scope": "all" if scope[2] == "every entry" else scope[2],
+                        "new": bool(scope[1]), "profiles": tests, "rule": links[check[4]], "text": check[3]})
+    return out
 
 
 def _page_sections(page, url, md):
@@ -2526,6 +2560,7 @@ def build_rulebook():
         "commit": commit,
         "review": {"id": RULE_REVIEW.rsplit("/", 1)[-1], "title": review_title,
                    "url": SITE + _doc_url(RULE_REVIEW), "markdown": md(RULE_REVIEW)},
+        "checks": _review_checks(md(RULE_CHECKS), rule_pages, profiles),
         "pages": rule_pages,
         "profiles": profiles,
         "spec": spec,

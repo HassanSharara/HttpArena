@@ -87,6 +87,25 @@ class RulebookTests(unittest.TestCase):
                 self.assertEqual(re.findall(r"\*\*(?:Standard|Tuned|Engine|Infrastructure):", text), [])
                 self.assertIn("/implementation/)", text)
 
+    def test_checks_say_whom_they_bind_and_cite_a_rule(self):
+        checks = self.book["checks"]
+        rules = {r["id"] for p in self.book["pages"] for r in p["rules"]} | {p["id"] for p in self.book["profiles"]}
+        self.assertGreater(len(checks), 40)
+        self.assertEqual({c["rule"] for c in checks} - rules, set())
+        # every scope has some, and a line stays a line
+        self.assertEqual({c["scope"] for c in checks}, set(g.RULE_SCOPES))
+        self.assertEqual([c["id"] for c in checks if len(c["text"]) > 420], [])
+        self.assertTrue(all(c["group"] and "Rule: [" not in c["text"] for c in checks))
+
+    def test_a_check_that_binds_nobody_or_cites_nothing_ends_the_run(self):
+        url = self.book["pages"][0]["rules"][0]["url"]
+        for line in ("- **x** (everyone): T. Rule: [r](%s)" % url, "- **x** (framework on `nope`): T. Rule: [r](%s)" % url,
+                     "- **x** (framework): T. Rule: [r](https://http-arena.com/none/)", "- **x** (framework): T."):
+            with self.assertRaises(SystemExit):
+                g._review_checks("## G\n\n" + line, self.book["pages"], self.book["profiles"])
+        self.assertEqual(g._review_checks("intro\n\n## G\n\n- **x** (new framework on `json`): T. Rule: [r](%s)" % url,
+                                          self.book["pages"], self.book["profiles"])[0]["profiles"], ["json"])
+
     def test_a_hackathon_entry_has_rules_of_its_own(self):
         self.assertEqual(self.book["hackathon"], {"test": "htcpcp", "url": g.SITE + "/hackathon/llms.txt"})
         self.assertNotIn("htcpcp", {p["id"] for p in self.book["profiles"]})

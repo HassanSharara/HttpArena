@@ -1,31 +1,46 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["complete", "summary", "entries", "not_checked"],
+  "required": ["complete", "summary", "entries"],
   "properties": {
     "complete": { "type": "boolean", "description": "false only when the review could not be done at all, such as when the rules could not be read" },
-    "summary": { "type": "string", "description": "Two to four sentences: what the pull request does, and what matters most in the review" },
+    "summary": { "type": "string", "description": "One sentence of at most 25 words: what the pull request does. No findings, no verdict, nothing about validation or benchmarks" },
     "entries": {
       "type": "array",
       "description": "One item for every entry of the pull request, also those without findings",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["entry", "classification", "findings"],
+        "required": ["entry", "checks", "classification", "findings"],
         "properties": {
           "entry": { "type": "string", "description": "The entry's directory name in frameworks/" },
-          "classification": {
+          "checks": {
             "type": "array",
+            "description": "Every check entry_rules lists for the entry, in its order. With more than three entries only those that failed or stayed open",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["aspect", "declared", "assessed", "fits", "reason"],
+              "required": ["check", "result", "evidence"],
               "properties": {
+                "check": { "type": "string", "description": "The check's id, such as pinned-images" },
+                "result": { "type": "string", "enum": ["pass", "fail", "open", "na"] },
+                "evidence": { "type": "string", "description": "file:line, or what the check asks to name; for open, what is missing. At most 15 words, empty for na" }
+              }
+            }
+          },
+          "classification": {
+            "type": "array",
+            "description": "Only aspects of meta.json the evidence speaks against, one item per aspect. Empty when what is declared fits",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["checks", "aspect", "declared", "assessed", "reason"],
+              "properties": {
+                "checks": { "type": "array", "items": { "type": "string" }, "description": "The ids of the checks that failed because of it" },
                 "aspect": { "type": "string", "enum": ["type", "tier", "mode", "completeness", "coverage"] },
-                "declared": { "type": "string", "description": "What meta.json declares, in a few words" },
-                "assessed": { "type": "string", "description": "What the code and the evidence show, in a few words" },
-                "fits": { "type": "boolean", "description": "false asks the maintainers to change it" },
-                "reason": { "type": "string", "description": "The evidence, in one or two sentences" }
+                "declared": { "type": "string", "description": "The value in meta.json, such as standard or emerging" },
+                "assessed": { "type": "string", "description": "The value that fits instead, such as tuned or experimental. No explanation, that is the reason" },
+                "reason": { "type": "string", "description": "Every line that decides it, in at most 40 words" }
               }
             }
           },
@@ -34,20 +49,20 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["kind", "follow_up", "rule", "location", "problem", "resolution"],
+              "required": ["checks", "kind", "follow_up", "rule", "location", "problem", "resolution"],
               "properties": {
+                "checks": { "type": "array", "items": { "type": "string" }, "description": "The ids of all checks this one problem fails, such as handlers-without-http and framework-apis; empty where there is none" },
                 "kind": { "type": "string", "enum": ["violation", "bug", "note"] },
                 "follow_up": { "type": "boolean", "description": "true when the problem is already on main and the pull request neither adds nor touches it" },
                 "rule": { "type": "string", "description": "The full link of the rule, https://http-arena.com/docs/...; empty where no rule applies" },
                 "location": { "type": "string", "description": "file:line in the entry, or the framework's file at the pinned version" },
-                "problem": { "type": "string", "description": "What the code does and why that matters, in one to three sentences" },
-                "resolution": { "type": "string", "description": "What resolves it; empty for a note that asks for nothing" }
+                "problem": { "type": "string", "description": "What the code does and why that matters, in one or two short sentences, at most 40 words together" },
+                "resolution": { "type": "string", "description": "What resolves it, in at most 20 words" }
               }
             }
           }
         }
       }
-    },
-    "not_checked": { "type": "array", "items": { "type": "string" }, "description": "What the review should have covered and could not, each with the reason" }
+    }
   }
 }
