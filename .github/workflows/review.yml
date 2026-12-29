@@ -1,0 +1,152 @@
+# /review: an agent reads the entries a pull request changes and posts what it found. Anyone may ask,
+# as often as they like. scripts/pr_process.py prepares it and writes the comment, docker/review/ is
+# the agent.
+#
+# Three jobs, so that no job has more than it needs:
+#   prepare  reads the pull request into a bundle of plain files. Nothing of it is run.
+#   review   runs the agent, with the token of the model's API and without any right to write on GitHub.
+#   comment  may write to the pull request, and sees only the agent's answer.
+#
+# On issue_comment GitHub runs this file as it is on main, whatever the pull request contains.
+name: Review PR
+
+on:
+  issue_comment:
+    types: [created]
+
+run-name: "${{ startsWith(github.event.comment.body, '/review') && format('Review PR #{0}', github.event.issue.number) || 'No review' }}"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.event.issue.pull_request && github.event.issue.state == 'open' && startsWith(github.event.comment.body, '/review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    outputs:
+      review: ${{ steps.bundle.outputs.review }}
+    steps:
+      - name: Acknowledge command
+        id: command
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          # /review, not /reviewer
+          [[ "$BODY" =~ ^/review([[:space:]]|$) ]] || exit 0
+          gh api "/repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content="eyes"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        if: steps.command.outputs.found == 'true'
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: scripts
+
+      - name: Collect what the agent reads
+        id: bundle
+        if: steps.command.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 -I scripts/pr_process.py bundle "$RUNNER_TEMP/review/bundle"
+          tar -C "$RUNNER_TEMP/review" -czf "$RUNNER_TEMP/bundle.tar.gz" .
+
+      - uses: actions/upload-artifact@v4
+        if: steps.bundle.outputs.review == 'true'
+        with:
+          name: review-bundle
+          path: ${{ runner.temp }}/bundle.tar.gz
+          retention-days: 7
+
+  review:
+    needs: prepare
+    if: needs.prepare.outputs.review == 'true'
+    runs-on: ubuntu-latest
+    # holds HETZNER_INFERENCE_TOKEN, for main only
+    environment: review
+    # A new /review replaces the one still running. Only here, after prepare has read the command, so
+    # that a comment that merely starts like one cancels nothing.
+    concurrency:
+      group: review-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: docker/review
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: review-bundle
+          path: ${{ runner.temp }}/review-in
+
+      - name: Review
+        env:
+          HETZNER_INFERENCE_TOKEN: ${{ secrets.HETZNER_INFERENCE_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          REVIEW_MODEL: Qwen/Qwen4-35B-A3B
+          REVIEW_EFFORT: low
+        run: |
+          mkdir "$RUNNER_TEMP/review"
+          tar -C "$RUNNER_TEMP/review" -xzf "$RUNNER_TEMP/review-in/bundle.tar.gz"
+          # readable for the container's user, whatever the umask is
+          chmod -R a+rX "$RUNNER_TEMP/review/bundle"
+          bash docker/review/run.sh "$RUNNER_TEMP/review/bundle" "$RUNNER_TEMP/review/result.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-result
+          path: ${{ runner.temp }}/review/result.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  comment:
+    needs: [prepare, review]
+    # also when the review failed, to say so; not when a newer /review replaced it
+    if: ${{ !cancelled() && needs.prepare.outputs.review == 'true' && needs.review.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts
+            docker/review
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: review-bundle
+          path: ${{ runner.temp }}/in
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: review-result
+          path: ${{ runner.temp }}/result
+
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # made by the prepare job, not by the agent
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/in/bundle.tar.gz" ./review-state.json
+          python3 -I scripts/pr_process.py comment "$RUNNER_TEMP/result/result.json" "$RUNNER_TEMP/review-state.json" --run-url "$RUN_URL"

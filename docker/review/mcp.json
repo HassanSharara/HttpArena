@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "http-arena": { "type": "http", "url": "https://http-arena.com/mcp" }
+  }
+}

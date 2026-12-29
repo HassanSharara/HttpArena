@@ -1,0 +1,77 @@
+# The start and the end of the pull request process (scripts/pr_process.py): the comment explaining
+# it when a pull request is opened, /submit, which checks the pull request and labels it for the
+# maintainers, and the label's removal when a submitted entry changes. In between are validate.yml,
+# pr-commands.yml (benchmarks) and review.yml.
+#
+# Both events run this file, and the script, as they are on main. The pull request's files are read
+# through git and never run.
+name: PR Process
+
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+    paths:
+      - 'frameworks/**'
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+jobs:
+  process:
+    # results pull requests (results/pr-<n>) are the bench host's, not a contributor's
+    if: >-
+      (github.event_name == 'pull_request_target' && !startsWith(github.head_ref, 'results/pr-')) ||
+      (github.event.issue.pull_request && github.event.issue.state == 'open' && startsWith(github.event.comment.body, '/submit'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # one at a time per pull request, so a push and a /submit do not race for the label
+    concurrency:
+      group: pr-process-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Which step
+        id: step
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTION: ${{ github.event_name == 'pull_request_target' && github.event.action || '' }}
+          BODY: ${{ github.event.comment.body }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: |
+          case "$ACTION" in
+            opened) echo "name=welcome" >> "$GITHUB_OUTPUT" ;;
+            synchronize) echo "name=sync" >> "$GITHUB_OUTPUT" ;;
+            *)
+              [[ "$BODY" =~ ^/submit([[:space:]]|$) ]] || exit 0
+              gh api "/repos/${{ github.repository }}/issues/comments/$COMMENT/reactions" -f content="eyes"
+              echo "name=submit" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - uses: actions/checkout@v5
+        if: steps.step.outputs.name != ''
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: scripts
+
+      - name: Run it
+        if: steps.step.outputs.name != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          STEP: ${{ steps.step.outputs.name }}
+        run: python3 -I scripts/pr_process.py "$STEP"
+
+      - name: Say that it failed
+        if: failure() && steps.step.outputs.name == 'submit'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "⚠️ The submission could not be checked ([log](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})). Please comment \`/submit\` again in a few minutes."

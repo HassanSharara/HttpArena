@@ -508,6 +508,8 @@ jobs:
           COMPARE: ${{ inputs.compare }}
           FW_INPUT: ${{ inputs.framework }}
           SPEC_ONLY: ${{ inputs.spec_only }}
+          PINNED_SHA: ${{ inputs.sha }}
+          PR: ${{ inputs.pr }}
         run: |
           if [ -z "$LIST" ]; then
             echo "No frameworks were resolved; nothing to post."
@@ -786,6 +788,20 @@ jobs:
           fi
           body+=$'\n\n'
           body+=$(cat /tmp/bench_body.txt 2>/dev/null || echo "No results captured")
+
+          # For /submit (scripts/pr_process.py): which code this run measured, as the git tree of
+          # each entry that finished. It reads the first line of the comment only. A run over every
+          # subscriber of a test is about the test, not about the pull request's entries.
+          if [ "$SPEC_ONLY" != "true" ] && [ "$FW_INPUT" != "all" ]; then
+            RAN="${PINNED_SHA:-refs/remotes/pull/$PR/head}"
+            trees=""
+            for fw in $LIST; do
+              case " $FAILED " in *" $fw "*) continue ;; esac
+              tree=$(git rev-parse -q --verify "$RAN:frameworks/$fw") || continue
+              trees+="${trees:+,}\"$fw\":\"$tree\""
+            done
+            [ -z "$trees" ] || body="<!-- arena:benchmark {\"trees\":{$trees}} -->"$'\n'"$body"
+          fi
 
           gh pr comment "${{ inputs.pr }}" --repo "${{ github.repository }}" --body "$body"
           rm -rf /tmp/bench_logs /tmp/bench_body.txt /tmp/bench_full.txt /tmp/bench_table.txt /tmp/bench_comparison.md /tmp/pr_site_data /tmp/main_site_data /tmp/bench_site_data 2>/dev/null || true

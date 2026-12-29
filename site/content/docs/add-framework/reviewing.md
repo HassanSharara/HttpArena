@@ -2,7 +2,7 @@
 title: Reviewing an Entry
 seo_title: "Reviewing an Entry Pull Request"
 description: "How a pull request that adds or changes an entry is reviewed: what is read, the order of the checks, the signs worth a closer look, and how findings are written. Authors can run the same checks first."
-weight: 7
+weight: 8
 ---
 
 Every pull request that adds or changes an entry is reviewed against the [implementation rules](/docs/add-framework/implementation-rules/) and the rules of each profile it subscribes to. Maintainers review, and so do agents working for them; authors can run the same checks before they open one. Agents read the rules through the review server at `https://http-arena.com/mcp` (see [With an agent](#with-an-agent)).
@@ -51,7 +51,7 @@ Each finding names:
 A finding is one of these:
 
 - **Violation**: breaks a rule as written, or the profile's contract. It has to change before merge.
-- **Reclassify**: the code is fine, but only in another mode or type, so `meta.json` changes.
+- **Reclassify**: the code is fine, but only in another mode or type, so `meta.json` changes. This is a request to the maintainers, who decide it with the author.
 - **Bug**: breaks no rule, but costs the entry its own numbers - a listener on one thread, a pool too small. A bug does not block a merge.
 - **Note**: anything else worth saying. Notes never block a merge.
 
@@ -60,6 +60,8 @@ A problem that is already on `main` and that the pull request neither adds nor t
 The pull request's commands run on any comment that contains one, and the benchmark command is found anywhere in a comment - inside the gRPC path `benchmark.BenchmarkService/GetSum` or the database URL too, when they are written with the slash in front. A review that mentions a benchmark run describes it in words and never writes the command, and quotes those two without their leading slash.
 
 ## With an agent
+
+Comment `/review` on a pull request that changes an entry, and an agent reviews it by this page and posts its findings. Only a violation that is no follow-up fails that review; a reclassification is put to the maintainers as a request. See [Pull Requests](../pull-requests/). Authors can also run the checks with an agent of their own, before they open one.
 
 The rules on this site are served to agents over the Model Context Protocol at `https://http-arena.com/mcp`. With Claude Code:
 

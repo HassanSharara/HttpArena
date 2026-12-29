@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["complete", "summary", "entries", "not_checked"],
+  "properties": {
+    "complete": { "type": "boolean", "description": "false only when the review could not be done at all, such as when the rules could not be read" },
+    "summary": { "type": "string", "description": "Two to four sentences: what the pull request does, and what matters most in the review" },
+    "entries": {
+      "type": "array",
+      "description": "One item for every entry of the pull request, also those without findings",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entry", "classification", "findings"],
+        "properties": {
+          "entry": { "type": "string", "description": "The entry's directory name in frameworks/" },
+          "classification": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["aspect", "declared", "assessed", "fits", "reason"],
+              "properties": {
+                "aspect": { "type": "string", "enum": ["type", "tier", "mode", "completeness", "coverage"] },
+                "declared": { "type": "string", "description": "What meta.json declares, in a few words" },
+                "assessed": { "type": "string", "description": "What the code and the evidence show, in a few words" },
+                "fits": { "type": "boolean", "description": "false asks the maintainers to change it" },
+                "reason": { "type": "string", "description": "The evidence, in one or two sentences" }
+              }
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "follow_up", "rule", "location", "problem", "resolution"],
+              "properties": {
+                "kind": { "type": "string", "enum": ["violation", "bug", "note"] },
+                "follow_up": { "type": "boolean", "description": "true when the problem is already on main and the pull request neither adds nor touches it" },
+                "rule": { "type": "string", "description": "The full link of the rule, https://http-arena.com/docs/...; empty where no rule applies" },
+                "location": { "type": "string", "description": "file:line in the entry, or the framework's file at the pinned version" },
+                "problem": { "type": "string", "description": "What the code does and why that matters, in one to three sentences" },
+                "resolution": { "type": "string", "description": "What resolves it; empty for a note that asks for nothing" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "not_checked": { "type": "array", "items": { "type": "string" }, "description": "What the review should have covered and could not, each with the reason" }
+  }
+}

@@ -6,12 +6,16 @@ on:
       - .github/workflows/benchmark-tools.yml
       - .github/workflows/benchmark-pr.yml
       - .github/workflows/pr-commands.yml
+      - .github/workflows/pr-process.yml
+      - .github/workflows/review.yml
       - frameworks/_shared/authsvc/**
       - docker/h2load.Dockerfile
+      - docker/review/**
       - scripts/benchmark.sh
       - scripts/benchmark-lite.sh
       - scripts/composite_delta.py
       - scripts/lib/common.sh
+      - scripts/pr_process.py
       - scripts/lib/tools/h2load*
       - scripts/rebuild_site_data.py
       - scripts/tests/**
@@ -22,11 +26,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check shell syntax
-        run: bash -n scripts/benchmark.sh scripts/benchmark-lite.sh scripts/lib/common.sh scripts/lib/tools/h2load.sh scripts/lib/tools/h2load-h3.sh
+        run: bash -n scripts/benchmark.sh scripts/benchmark-lite.sh scripts/lib/common.sh scripts/lib/tools/h2load.sh scripts/lib/tools/h2load-h3.sh docker/review/run.sh docker/review/agent.sh
       - name: Build auth sidecar
         run: docker build -t httparena-authsvc:test frameworks/_shared/authsvc
       - name: Build HTTP/2 load generator
         run: docker build -t httparena-h2load:test -f docker/h2load.Dockerfile docker
+      - name: Build the review agent and check its proxy
+        run: |
+          docker build -t arena-review:test docker/review
+          docker run --rm -e HETZNER_INFERENCE_TOKEN=placeholder -e NGINX_ENVSUBST_FILTER='^HETZNER_INFERENCE_TOKEN$' \
+            -v "$PWD/docker/review/proxy.conf.template:/etc/nginx/templates/default.conf.template:ro" nginx:1.29-alpine nginx -t
       - name: Test parsers, exit codes and images
         env:
           HTTPARENA_TEST_AUTHSVC_IMAGE: httparena-authsvc:test

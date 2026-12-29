@@ -2,7 +2,7 @@
 title: Benchmark Queue
 seo_title: "HttpArena Benchmark Queue: when your pull request's run starts"
 description: "How a benchmark, compliance or resilience run asked for on a pull request is queued and ordered on HttpArena's single bench host, and where to see when it will start."
-weight: 6
+weight: 7
 ---
 
 Every run asked for on a pull request goes through one queue, because there is one bench host and
@@ -16,7 +16,7 @@ Comment on your pull request:
 | Command | Runs |
 |---|---|
 | `/benchmark -f <entry> [-t <test>,...]` | the entry's tests, or the ones named |
-| `/benchmark-multiple -f <entry>,<entry>` | several entries in one run |
+| `/benchmark-multiple [-f <entry>,<entry>]` | several entries in one run and one results commit; without `-f`, every entry the pull request touches. Takes `-t` too |
 | `/benchmark-test -t <test>` | every entry subscribed to a test |
 | `/spec -f <entry>` | the compliance suites the entry lists in `spec` |
 | `/resilience -f <entry>` | the [resilience suite](/docs/test-profiles/resilience/), for entries that opt in |
@@ -27,6 +27,19 @@ request and reach the board when it merges. A run measures the branch merged wit
 its results are pushed, and a branch that cannot merge `main` automatically has to be rebased first.
 The pull request's head at that moment is the commit measured: to measure a newer commit, ask again.
 A new request for the same run replaces the older one that has not started.
+
+## What the deltas compare with
+
+The comment with the results shows how each number changed against the entry's own results on `main`:
+did this change help? When you tune a variant or a successor of another entry, compare with that one
+instead:
+
+```
+/benchmark -f genhttp --compare genhttp-kestrel
+```
+
+The comment says which baseline it used, and a test the other entry does not run shows `n/a`.
+`--compare` works for a run of one entry.
 
 ## Pull requests from forks
 
