@@ -55,16 +55,6 @@ class App < Sinatra::Base
 
   CRUD_COLUMNS = 'id, name, category, price, quantity, active, tags, rating_score, rating_count'
   SELECT_QUERY = "SELECT #{CRUD_COLUMNS} FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3".freeze
-  CRUD_GET_SQL =  "SELECT #{CRUD_COLUMNS} FROM items WHERE id = $1 LIMIT 1"
-  CRUD_LIST_SQL = "SELECT #{CRUD_COLUMNS} FROM items WHERE category = $1 ORDER BY id LIMIT $2 OFFSET $3"
-  CRUD_UPDATE_SQL = "UPDATE items SET name = $1, price = $2, quantity = $3 WHERE id = $4"
-  CRUD_UPSERT_SQL = <<~SQL
-    INSERT INTO items
-    (#{CRUD_COLUMNS})
-    VALUES ($1, $2, $3, $4, $5, true, '[\"bench\"]', 0, 0)
-    ON CONFLICT (id) DO UPDATE SET name = $2, price = $4, quantity = $5
-    RETURNING id
-  SQL
 
   get '/pipeline' do
     render_plain 'ok'
@@ -131,102 +121,6 @@ class App < Sinatra::Base
     render_json JSON.generate(items: items, count: items.length)
   end
 
-  get '/crud/items' do
-    params = request.GET
-    category = params['category'] || 'electronics'
-    page = (params['page'] || 1).to_i
-    limit = (params['limit'] || 10).to_i
-    offset = (page - 1) * limit
-
-    rows = self.class.get_async_db&.with do |connection|
-      connection.exec_prepared('crud_list', [category, limit, offset])
-    end || []
-
-    items = rows.map do |row|
-      map_row(row)
-    end
-    render_json JSON.generate({ items: items, total: items.length, page: page, limit: limit })
-  end
-
-  get '/crud/items/:id' do
-    id = params['id']
-    json = self.class.redis&.with do |connection|
-      connection.get(id.to_s)
-    end
-    if json
-      response['x-cache'] = 'HIT'
-      return render_json json
-    else
-      response['x-cache'] = 'MISS'
-    end
-
-    rows = self.class.get_async_db&.with do |connection|
-      connection.exec_prepared('crud_get', [id])
-    end || []
-
-    if row = rows.first
-      item = map_row(row)
-      json = JSON.generate(item)
-      self.class.redis&.with do |connection|
-        connection.set(id.to_s, json)
-      end
-      render_json json
-    else
-      not_found
-    end
-  end
-
-  post '/crud/items' do
-    params = JSON.parse(request.body.read)
-    id = params['id']
-    name = params['name'] || 'New Product'
-    category = params['category'] || 'electronics'
-    price = (params['price'] || 0).to_i
-    quantity = (params['quantity'] || 0).to_i
-
-    self.class.get_async_db&.with do |connection|
-      connection.exec_prepared('crud_upsert', [id, name, category, price, quantity])
-    end
-
-    self.class.redis&.with do |connection|
-      connection.del(id.to_s)
-    end
-
-    item = {
-      'id' => id,
-      'name' => name,
-      'category' => category,
-      'price' => price,
-      'quantity' => quantity
-    }
-
-    response.status = 201
-    render_json JSON.generate(item)
-  end
-
-  put '/crud/items/:id' do
-    id = params['id']
-    name = params['name'] || 'New Product'
-    price = (params['price'] || 0).to_i
-    quantity = (params['quantity'] || 0).to_i
-
-    row = self.class.get_async_db&.with do |connection|
-      connection.exec_prepared('crud_update', [name, price, quantity, id])
-    end || []
-
-    self.class.redis&.with do |connection|
-      connection.del(id.to_s)
-    end
-
-    item = {
-      'id' => id,
-      'name' => name,
-      'price' => price,
-      'quantity' => quantity
-    }
-    render_json JSON.generate(item)
-  end
-
   private
 
   def render_json(json)
@@ -260,10 +154,6 @@ class App < Sinatra::Base
         db = PG.connect(ENV['DATABASE_URL'])
         db.field_name_type = :symbol
         db.prepare('select', SELECT_QUERY)
-        db.prepare('crud_get', CRUD_GET_SQL)
-        db.prepare('crud_list', CRUD_LIST_SQL)
-        db.prepare('crud_update', CRUD_UPDATE_SQL)
-        db.prepare('crud_upsert', CRUD_UPSERT_SQL)
         db
       end
     end
