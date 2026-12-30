@@ -1,0 +1,12 @@
+{
+  "display_name": "pot-cobasm",
+  "language": "COBOL",
+  "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with cobasm (COBOL straight to x86-64 assembly, then as and ld): one static binary with no C library, one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call compiled to a raw Linux syscall.",
+  "enabled": true,
+  "tests": [
+    "htcpcp"
+  ],
+  "maintainers": [
+    "iladin"
+  ]
+}

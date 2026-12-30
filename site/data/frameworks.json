@@ -350,6 +350,14 @@
     "engine": "Boost.Asio / Boost.Beast",
     "mode": "standard"
   },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -2476,6 +2484,13 @@
       "request": true,
       "response": true
     }
+  },
+  "pot-cobasm": {
+    "dir": "pot-cobasm",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with cobasm (COBOL straight to x86-64 assembly, then as and ld): one static binary with no C library, one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call compiled to a raw Linux syscall.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
   },
   "pot-cobol": {
     "dir": "pot-cobol",
