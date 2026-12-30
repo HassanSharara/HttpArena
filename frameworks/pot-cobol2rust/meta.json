@@ -1,0 +1,12 @@
+{
+  "display_name": "pot-cobol2rust",
+  "language": "COBOL",
+  "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with cobol2rust: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
+  "enabled": true,
+  "tests": [
+    "htcpcp"
+  ],
+  "maintainers": [
+    "iladin"
+  ]
+}
