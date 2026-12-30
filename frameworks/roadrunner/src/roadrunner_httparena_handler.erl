@@ -22,7 +22,25 @@ routes() ->
             state => json,
             middlewares => [roadrunner_compress]
         },
+        #{path => ~"/json", handler => ?MODULE, state => json_reorder, methods => [~"POST"]},
         {~"/echo", ?MODULE, echo},
+        %% The resilience suite's parser attacks post here. Inflating,
+        %% decoding or splitting a body costs far more memory than the
+        %% body, so the route has a ceiling of its own, sized the way
+        %% roadrunner's resource-limits guide says ("A ceiling per
+        %% route"): requests at once times the memory of one must fit the
+        %% memory the route may use. The costliest request here holds
+        %% about 13.6 MB (a gzip body inflated up to the 10 MB cap), so
+        %% 16 at once take about 218 MB of a 4 GiB box. A request over
+        %% the ceiling is answered 503 (on HTTP/1.1 before its body is
+        %% read).
+        #{
+            path => ~"/parse",
+            handler => ?MODULE,
+            state => parse,
+            methods => [~"POST"],
+            max_concurrent_requests => 16
+        },
         {~"/async-db", ?MODULE, async_db},
         #{
             path => ~"/fortunes",
@@ -31,10 +49,14 @@ routes() ->
             middlewares => [roadrunner_compress]
         },
         {~"/ws", ?MODULE, ws},
+        %% The protocol-compliance suites (Http11Probe, h2spec) run
+        %% against these.
+        {~"/spec", ?MODULE, spec},
+        {~"/spec/headers", ?MODULE, spec_headers},
         #{
             path => ~"/static/*path",
             handler => roadrunner_static,
-            state => #{dir => static_dir(), cache_ttl_ms => 1000}
+            state => #{dir => static_dir()}
         },
         %% production-stack: the edge verifies the JWT on every `/api/*`
         %% call and forwards the user as `X-User-Id`, so nothing here
@@ -74,12 +96,20 @@ handle_route(delay, Req) ->
     delay_endpoint(Req);
 handle_route(json, Req) ->
     json_endpoint(Req);
+handle_route(json_reorder, Req) ->
+    json_reorder_endpoint(Req);
 handle_route(echo, Req) ->
     echo_endpoint(Req);
+handle_route(parse, Req) ->
+    parse_endpoint(Req);
 handle_route(async_db, Req) ->
     async_db_endpoint(Req);
 handle_route(fortunes, Req) ->
     fortunes_endpoint(Req);
+handle_route(spec, Req) ->
+    spec_endpoint(roadrunner_req:method(Req), Req);
+handle_route(spec_headers, Req) ->
+    spec_headers_endpoint(Req);
 handle_route(ws, Req) ->
     {{websocket, roadrunner_httparena_ws, undefined}, Req};
 handle_route(item_get, Req) ->
@@ -147,36 +177,118 @@ item_update_endpoint(Req) ->
             {roadrunner_resp:bad_request(), Req2}
     end.
 
-%% roadrunner_resp has no octet-stream builder, so the buffered
-%% `{Status, Headers, Body}` triple is assembled here. `content-length`
-%% comes from the body read rather than from the request, which is what
-%% makes the chunked case work: a chunked request carries no
-%% `Content-Length` to forward, and an empty one still gets a `0`.
+%% roadrunner_resp has no octet-stream builder, so the response is given
+%% as the documented `{Status, Headers, Body}`. Roadrunner frames it.
 echo_endpoint(Req) ->
     {ok, Body, Req2} = roadrunner_req:read_body(Req),
-    Resp =
-        {200,
-            [
-                {~"content-type", ~"application/octet-stream"},
-                {~"content-length", integer_to_binary(iolist_size(Body))}
-            ],
-            Body},
-    {Resp, Req2}.
+    {{200, [{~"content-type", ~"application/octet-stream"}], Body}, Req2}.
+
+%% The body is inflated per its `Content-Encoding` (roadrunner does not
+%% decode request bodies itself), at most the default
+%% `max_content_length` of it, then parsed with what its `Content-Type`
+%% names: `json:decode/1`, `roadrunner_qs:parse/2` into a map, or
+%% `roadrunner_multipart:parse/2`. Anything else is only buffered. The
+%% form and multipart parsers keep their default caps on pairs and parts.
+-define(MAX_INFLATED, 10485760).
+
+parse_endpoint(Req) ->
+    {ok, Body, Req2} = roadrunner_req:read_body(Req),
+    Status =
+        maybe
+            {ok, Data} ?= decode_body(roadrunner_req:header(~"content-encoding", Req2), Body),
+            ok ?= parse_body(roadrunner_req:header(~"content-type", Req2), Data),
+            200
+        end,
+    {roadrunner_resp:status(Status), Req2}.
+
+decode_body(undefined, Body) ->
+    {ok, iolist_to_binary(Body)};
+decode_body(Coding, Body) ->
+    case media_token(Coding) of
+        ~"identity" -> {ok, iolist_to_binary(Body)};
+        ~"gzip" -> inflate(31, Body);
+        ~"x-gzip" -> inflate(31, Body);
+        ~"deflate" -> inflate(15, Body);
+        _ -> 415
+    end.
+
+%% Window bits 31 read a gzip stream, 15 a zlib one (RFC 9110 §8.4.1.2).
+%% Inflating stops as soon as the output passes the cap.
+inflate(WindowBits, Body) ->
+    Z = zlib:open(),
+    try
+        ok = zlib:inflateInit(Z, WindowBits),
+        inflate_loop(zlib:safeInflate(Z, Body), Z, 0, [])
+    catch
+        error:_ -> 400
+    after
+        zlib:close(Z)
+    end.
+
+inflate_loop({Status, Out}, Z, Total0, Acc) ->
+    case Total0 + iolist_size(Out) of
+        Total when Total > ?MAX_INFLATED ->
+            413;
+        Total when Status =:= continue ->
+            inflate_loop(zlib:safeInflate(Z, []), Z, Total, [Acc, Out]);
+        _Total ->
+            ok = zlib:inflateEnd(Z),
+            {ok, iolist_to_binary([Acc, Out])}
+    end.
+
+parse_body(undefined, _Data) ->
+    ok;
+parse_body(ContentType, Data) ->
+    parse_as(media_token(ContentType), ContentType, Data).
+
+parse_as(~"application/json", _ContentType, Data) ->
+    try json:decode(Data) of
+        _Term -> ok
+    catch
+        error:_ -> 400
+    end;
+parse_as(~"application/x-www-form-urlencoded", _ContentType, Data) ->
+    case roadrunner_qs:parse(Data, #{}) of
+        {ok, Pairs} ->
+            _ = maps:from_list(Pairs),
+            ok;
+        {error, too_many_pairs} ->
+            400
+    end;
+parse_as(~"multipart/form-data", ContentType, Data) ->
+    maybe
+        {ok, Boundary} ?= roadrunner_multipart:boundary(ContentType),
+        {ok, _Parts} ?= roadrunner_multipart:parse(Data, Boundary),
+        ok
+    else
+        {error, _} -> 400
+    end;
+parse_as(_Other, _ContentType, _Data) ->
+    ok.
+
+%% A header value's first token (before any `;` parameters), lowercased.
+media_token(Value) ->
+    [Token | _] = binary:split(Value, ~";"),
+    string:lowercase(string:trim(Token)).
 
 async_db_endpoint(Req) ->
     Qs = roadrunner_req:parse_qs(Req),
     Min = qs_int_from(~"min", Qs, 10),
     Max = qs_int_from(~"max", Qs, 50),
     Limit = clamp(qs_int_from(~"limit", Qs, 50), 1, 50),
-    {Items, Count} =
+    %% `disconnected`: the chosen worker has no connection, as Postgres could
+    %% not be reached or is being reached again. The empty list is for that
+    %% alone. Any other error crashes the request, and roadrunner answers it
+    %% with a 500.
+    Rows =
         case roadrunner_httparena_db:query(async_db, [Min, Max, Limit]) of
-            {ok, _Cols, Rows} ->
-                lists:mapfoldl(
-                    fun(R, N) -> {roadrunner_httparena_items:row_to_json(R), N + 1} end, 0, Rows
-                );
-            _ ->
-                {[], 0}
+            {ok, _Cols, Found} -> Found;
+            {error, disconnected} -> []
         end,
+    {Items, Count} =
+        lists:mapfoldl(
+            fun(R, N) -> {roadrunner_httparena_items:row_to_json(R), N + 1} end, 0, Rows
+        ),
     Body = #{~"count" => Count, ~"items" => Items},
     {roadrunner_resp:json(200, Body), Req}.
 
@@ -185,11 +297,7 @@ clamp(N, _Lo, Hi) when N > Hi -> Hi;
 clamp(N, _Lo, _Hi) -> N.
 
 fortunes_endpoint(Req) ->
-    Rows =
-        case roadrunner_httparena_db:query(fortunes, []) of
-            {ok, _Cols, R} -> R;
-            _ -> []
-        end,
+    {ok, _Cols, Rows} = roadrunner_httparena_db:query(fortunes, []),
     Runtime = {0, ~"Additional fortune added at request time."},
     Sorted = lists:keysort(2, [Runtime | Rows]),
     Page = roadrunner_httparena_fortunes:render(#{fortunes => Sorted}),
@@ -231,6 +339,31 @@ json_endpoint(Req) ->
 add_total(#{~"price" := Price, ~"quantity" := Qty} = Item, M) ->
     Item#{~"total" => Price * Qty * M}.
 
+%% Any JSON document in, every array of it reversed and rotated, and the
+%% document back out. `binary:copy/1` gives the document its own copy of
+%% every key and string: without it `json` hands out parts of the body.
+json_reorder_endpoint(Req) ->
+    K = qs_int(~"k", Req, 0),
+    {ok, Body, Req2} = roadrunner_req:read_body(Req),
+    try json:decode(iolist_to_binary(Body), ok, #{string => fun binary:copy/1}) of
+        {Document, ok, <<>>} -> {roadrunner_resp:json(200, reorder(Document, K)), Req2};
+        {_Document, ok, _Trailing} -> {roadrunner_resp:bad_request(), Req2}
+    catch
+        error:_ -> {roadrunner_resp:bad_request(), Req2}
+    end.
+
+%% Every array, at every depth: reversed, then its last `K rem Length`
+%% elements moved to the front.
+reorder(#{} = Object, K) ->
+    #{Key => reorder(Value, K) || Key := Value <- Object};
+reorder([_ | _] = Array, K) ->
+    Reversed = lists:reverse([reorder(Value, K) || Value <- Array]),
+    Length = length(Reversed),
+    {Front, Back} = lists:split(Length - K rem Length, Reversed),
+    Back ++ Front;
+reorder(Value, _K) ->
+    Value.
+
 binding_int(Key, Req, Default) ->
     case roadrunner_req:bindings(Req) of
         #{Key := V} when is_binary(V) -> bin_int(V, Default);
@@ -271,3 +404,19 @@ leading_digits(_Rest, Acc, true) ->
 %% chunks), not one binary — flatten before parsing.
 body_int(Body) ->
     bin_int(iolist_to_binary(Body), 0).
+
+%% GET and HEAD share one response (roadrunner drops the body on HEAD),
+%% OPTIONS lists the methods, POST echoes the body like /echo.
+spec_endpoint(~"POST", Req) ->
+    echo_endpoint(Req);
+spec_endpoint(~"OPTIONS", Req) ->
+    {ok, _Body, Req2} = roadrunner_req:read_body(Req),
+    {{200, [{~"allow", ~"GET, HEAD, POST, OPTIONS"}], ~""}, Req2};
+spec_endpoint(_Method, Req) ->
+    {roadrunner_resp:text(200, ~"spec ok"), Req}.
+
+%% Every request header as received, one `Name: Value` line each.
+spec_headers_endpoint(Req) ->
+    {ok, _Body, Req2} = roadrunner_req:read_body(Req),
+    Lines = [[Name, ~": ", Value, ~"\n"] || {Name, Value} <- roadrunner_req:headers(Req2)],
+    {roadrunner_resp:text(200, Lines), Req2}.

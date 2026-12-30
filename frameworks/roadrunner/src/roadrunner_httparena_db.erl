@@ -48,7 +48,6 @@ start_pool() ->
             ConnMap = parse_url(Url),
             Opts = [
                 {pool_size, pool_size()},
-                {pool_type, random},
                 {auto_reconnect, 2},
                 {conn_map, ConnMap}
             ],
@@ -82,8 +81,9 @@ prepare(Conn, Name, Sql) ->
 %% Run the prepared statement on a pool-picked connection. ecpool hands the
 %% callback the connection chosen for this request; epgsql serializes
 %% commands per connection through its own mailbox, so callers queue on the
-%% chosen connection, never on a shared broker. A worker mid-reconnect
-%% yields `{error, disconnected}`, which the handlers map to a 5xx.
+%% chosen connection, never on a shared broker. `{error, disconnected}`
+%% says that the chosen worker has no connection, as Postgres could not be
+%% reached or is being reached again.
 -spec query(atom(), [term()]) ->
     {ok, list(), list()} | {ok, non_neg_integer()} | {error, term()}.
 query(Name, Params) ->

@@ -1,0 +1,45 @@
+{
+  "framework": "roadrunner-h3",
+  "results": {
+    "baseline-h3-64": {
+      "framework": "roadrunner-h3",
+      "language": "Erlang",
+      "rps": 921189,
+      "avg_latency": "5.36ms",
+      "p99_latency": "10.69ms",
+      "max_latency": "29.15ms",
+      "cpu": "5973.6%",
+      "memory": "648MiB",
+      "connections": 64,
+      "threads": 64,
+      "duration": "5.01s",
+      "pipeline": 1,
+      "bandwidth": "52.76MB/s",
+      "reconnects": 0,
+      "status_2xx": 4615159,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    },
+    "static-h3-64": {
+      "framework": "roadrunner-h3",
+      "language": "Erlang",
+      "rps": 79577,
+      "avg_latency": "50.90ms",
+      "p99_latency": "75.16ms",
+      "max_latency": "101.60ms",
+      "cpu": "6017.9%",
+      "memory": "660MiB",
+      "connections": 64,
+      "threads": 64,
+      "duration": "5.01s",
+      "pipeline": 1,
+      "bandwidth": "1.21GB/s",
+      "reconnects": 0,
+      "status_2xx": 399102,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    }
+  }
+}

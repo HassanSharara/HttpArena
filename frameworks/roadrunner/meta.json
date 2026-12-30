@@ -10,12 +10,14 @@
     "response": true
   },
   "engine": "roadrunner",
-  "description": "Roadrunner: pure-Erlang HTTP/1.1 + HTTP/2 + HTTP/3 + WebSocket server from the Arizona framework.",
+  "description": "Roadrunner: pure-Erlang HTTP/1.1 + HTTP/2 + WebSocket + gRPC server from the Arizona framework.",
   "repo": "https://github.com/arizona-framework/roadrunner",
   "enabled": true,
   "tests": [
     "baseline", "latency-1m", "latency-10k",
     "limited-conn",
+    "connections-1m",
+    "json",
     "json-comp",
     "json-tls",
     "8gbit",
@@ -27,11 +29,13 @@
     "static-h2",
     "baseline-h2c",
     "json-h2c",
-    "baseline-h3",
-    "static-h3",
     "echo-ws",
     "echo-ws-pipeline",
-    "echo-ws-limited"
+    "echo-ws-limited",
+    "unary-grpc",
+    "unary-grpc-tls"
   ],
+  "spec": ["h1", "h2", "ws"],
+  "resilience": true,
   "maintainers": ["williamthome"]
 }

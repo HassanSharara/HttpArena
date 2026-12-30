@@ -1,0 +1,13 @@
+{
+  "framework": "roadrunner-h3",
+  "dir": "roadrunner-h3",
+  "suites": {
+    "h3": {
+      "tool": "h3spec",
+      "version": "v0.1.15",
+      "passed": 85,
+      "total": 85,
+      "failed": []
+    }
+  }
+}

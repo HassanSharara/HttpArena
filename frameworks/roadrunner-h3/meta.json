@@ -1,0 +1,15 @@
+{
+  "display_name": "roadrunner-h3",
+  "language": "Erlang",
+  "type": "engine",
+  "engine": "roadrunner",
+  "description": "HTTP/3 from Roadrunner, the pure-Erlang HTTP server of the Arizona framework, on its own QUIC: packets, streams, loss recovery and the TLS 1.3 handshake are written in Erlang, the ciphers come from Erlang/OTP's crypto. The roadrunner framework entry runs the other protocols.",
+  "repo": "https://github.com/arizona-framework/roadrunner",
+  "enabled": true,
+  "tests": [
+    "baseline-h3",
+    "static-h3"
+  ],
+  "spec": ["h3"],
+  "maintainers": ["williamthome"]
+}

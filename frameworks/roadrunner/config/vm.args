@@ -3,6 +3,7 @@
 +C multi_time_warp
 
 ## One I/O poll thread and pollset per eight schedulers, as roadrunner's
-## docs/resource_limits.md recommends for many-core servers.
+## docs/resource_limits.md recommends for many-core servers. Both numbers
+## are percentages: of the schedulers, and of the poll threads.
 +IOPt 13
 +IOPp 100
