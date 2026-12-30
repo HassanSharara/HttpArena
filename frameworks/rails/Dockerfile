@@ -1,4 +1,4 @@
-FROM ruby:4.1.0-preview2-slim
+FROM ruby:4.1.0-slim
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends build-essential git libpq-dev libyaml-dev libjemalloc2 libpq5 && \
