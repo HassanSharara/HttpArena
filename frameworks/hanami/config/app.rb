@@ -12,6 +12,8 @@ module Arena
       config.logger.level = :error
       config.actions.default_headers = {}
       config.actions.content_security_policy = false
+      config.actions.cookies = nil
+      config.actions.method_override = false
     end
   end
 end

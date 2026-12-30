@@ -7,14 +7,14 @@ GEM
       io-event (~> 1.21)
     async-container (0.38.0)
       async (~> 2.44)
-    async-http (0.105.0)
+    async-http (0.106.0)
       async (>= 2.35.1)
       async-pool (~> 0.12)
       io-endpoint (~> 0.18)
-      io-stream (~> 0.14)
+      io-stream (~> 0.15)
       protocol-http (~> 0.72)
-      protocol-http1 (~> 0.41)
-      protocol-http2 (~> 0.28)
+      protocol-http1 (~> 0.43)
+      protocol-http2 (~> 0.29)
       protocol-url (~> 0.2)
     async-http-cache (0.4.6)
       async-http (~> 0.56)
@@ -36,12 +36,12 @@ GEM
       fiber-annotation
       fiber-local (~> 1.1)
       json
-    csv (3.3.6)
-    dry-auto_inject (1.2.1)
+    csv (3.3.8)
+    dry-auto_inject (1.2.2)
       dry-core (~> 1.1)
       zeitwerk (~> 2.6)
-    dry-cli (1.4.1)
-    dry-configurable (1.4.0)
+    dry-cli (2.0.0)
+    dry-configurable (1.4.1)
       dry-core (~> 1.0)
       zeitwerk (~> 2.6)
     dry-core (1.2.0)
@@ -51,15 +51,15 @@ GEM
     dry-events (1.1.0)
       concurrent-ruby (~> 1.0)
       dry-core (~> 1.1)
-    dry-files (1.1.0)
+    dry-files (1.2.0)
     dry-inflector (1.3.1)
-    dry-logger (1.2.2)
+    dry-logger (1.4.0)
       logger
     dry-monitor (1.0.1)
       dry-configurable (~> 1.0, < 2)
       dry-core (~> 1.0, < 2)
       dry-events (~> 1.0, < 2)
-    dry-system (1.2.5)
+    dry-system (1.3.1)
       dry-auto_inject (~> 1.1)
       dry-configurable (~> 1.3)
       dry-core (~> 1.1)
@@ -67,7 +67,7 @@ GEM
     dry-transformer (1.1.0)
       bigdecimal
       zeitwerk (~> 2.6)
-    erb (6.0.7)
+    erb (6.1.0)
     falcon (0.57.0)
       async
       async-container (~> 0.20)
@@ -85,69 +85,66 @@ GEM
     fiber-local (1.1.0)
       fiber-storage
     fiber-storage (1.0.1)
-    hanami (2.3.2)
+    hanami (3.1.0)
       bundler (>= 2.0)
       dry-configurable (~> 1.0, >= 1.2.0, < 2)
       dry-core (~> 1.0, < 2)
       dry-inflector (~> 1.0, >= 1.1.0, < 2)
-      dry-logger (~> 1.2, < 2)
+      dry-logger (~> 1.4)
       dry-monitor (~> 1.0, >= 1.0.1, < 2)
-      dry-system (~> 1.1)
-      hanami-cli (>= 2.3.1)
-      hanami-utils (>= 2.3.0)
+      dry-system (~> 1.3, >= 1.3.1)
+      hanami-cli (~> 3.1.0)
+      hanami-utils (~> 3.1.0)
       json (>= 2.7.2)
       rack-session
       zeitwerk (~> 2.6)
-    hanami-cli (3.0.0)
+    hanami-action (3.1.0)
+      dry-configurable (~> 1.4)
+      dry-core (~> 1.0)
+      hanami-utils (~> 3.1.0)
+      rack (>= 2.2.16)
+      zeitwerk (~> 2.6)
+    hanami-cli (3.1.0)
       bundler (>= 2.1)
-      dry-cli (~> 1.0, >= 1.4.0)
-      dry-files (~> 1.0, >= 1.0.2)
+      dry-cli (~> 2.0)
+      dry-files (~> 1.2)
       dry-inflector (~> 1.0)
       irb
+      ostruct
       rackup
       rake (~> 13.0)
       zeitwerk (~> 2.6)
-    hanami-controller (2.3.2)
-      dry-configurable (~> 1.0, < 2)
-      dry-core (~> 1.0)
-      hanami-utils (~> 2.3.0)
-      rack (>= 2.2.16)
-      zeitwerk (~> 2.6)
-    hanami-router (2.3.1)
+    hanami-router (3.1.0)
       csv (~> 3.3)
-      mustermann (~> 3.0)
-      mustermann-contrib (~> 3.0)
+      mustermann (~> 3.1)
       rack (>= 2.2.16)
-    hanami-utils (2.3.0)
-      bigdecimal (~> 3.1)
+    hanami-utils (3.1.0)
+      bigdecimal (>= 3.1)
       concurrent-ruby (~> 1.0)
       dry-core (~> 1.0, < 2)
       dry-transformer (~> 1.0, < 2)
-    hansi (0.2.1)
-    io-console (0.9.2)
+    io-console (0.9.6)
     io-endpoint (0.19.0)
       openssl (>= 3.3.0)
     io-event (1.22.3)
     io-stream (0.15.0)
       openssl (>= 3.3)
-    irb (1.18.0)
+    irb (1.19.0)
       pp (>= 0.6.0)
       prism (>= 1.3.0)
       rdoc (>= 4.0.0)
       reline (>= 0.4.2)
-    json (3.2.0)
+    json (3.3.2)
     localhost (1.8.0)
       bake
     logger (1.7.0)
     mustermann (3.1.1)
-    mustermann-contrib (3.1.1)
-      hansi (~> 0.2.0)
-      mustermann (= 3.1.1)
     openssl (4.1.0)
+    ostruct (0.6.3)
     pp (0.6.4)
       prettyprint
-    prettyprint (0.2.0)
-    prism (1.9.0)
+    prettyprint (0.2.1)
+    prism (2.3.0)
     protocol-hpack (1.5.1)
     protocol-http (0.72.1)
     protocol-http1 (0.43.0)
@@ -168,17 +165,17 @@ GEM
     rackup (2.3.1)
       rack (>= 3)
     rake (13.4.2)
-    rbs (4.2.0)
+    rbs (4.3.0)
       logger
       prism (>= 1.6.0)
       tsort
-    rdoc (8.0.0)
+    rdoc (8.2.0)
       erb
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
       tsort
-    reline (0.7.0)
-      io-console (~> 0.5)
+    reline (0.8.0)
+      io-console (~> 0.9)
     samovar (2.5.1)
       console (~> 1.0)
     string-format (0.2.0)
@@ -186,20 +183,19 @@ GEM
     zeitwerk (2.8.3)
 
 PLATFORMS
-  arm64-darwin-24
   ruby
 
 DEPENDENCIES
   falcon
-  hanami (~> 2.3)
-  hanami-controller (~> 2.3)
-  hanami-router (~> 2.3)
+  hanami (~> 3.1)
+  hanami-action (~> 3.1)
+  hanami-router (~> 3.1)
   json
 
 CHECKSUMS
   async (2.46.0) sha256=34f984733dbf63a997376346451ec995e858cacc3105e86ccfeaf8877b4f490b
   async-container (0.38.0) sha256=71479d8551870d684e602f463d7b8368909c835a64e38b555e1821512ffffc88
-  async-http (0.105.0) sha256=55191969d5cf61be5fbc2e0aadd51d77085318ba192a5ff5e12e3aba0826906a
+  async-http (0.106.0) sha256=167582557040965644171cd773d15716f3577bbefe057a176bf34eef46accbec
   async-http-cache (0.4.6) sha256=2038d1f093182f16b50b4db271c25085e3938da10bfcfc2904cadb0530fddfd6
   async-pool (0.12.0) sha256=5580493dc024bd704dab2ed0bf1307100722e49cbb825c7965f8501194f58506
   async-service (0.25.0) sha256=71d9d75c2898dddf6549150cecd57156453e5b61da69fa87f10a0c97becfb6d1
@@ -210,43 +206,42 @@ CHECKSUMS
   bundler (4.1.2) sha256=00d5414102213caaae7b4ab058d4b921a27351ac3b87acdb261817f6dccbb667
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
-  csv (3.3.6) sha256=aba61e7e507a66f03d45cb1f3c4b6359861c3504038b422962875dce099e4456
-  dry-auto_inject (1.2.1) sha256=dedddc8a13fcdf320def7d6741ce7d6da48d749c6d43175ef0072c0be2ba47c8
-  dry-cli (1.4.1) sha256=b8015bb76c708aa8705a36faf694973e75eeeffca39b89c8e172dc6f66a7d874
-  dry-configurable (1.4.0) sha256=e35d1b5f3c081753ef361f564919db79000f32cfa6f20ee3a3ba5921b41b73ce
+  csv (3.3.8) sha256=1cac2923c8aace44c53f43953ab4ba38f347f4edccccec31c1e6036c09bf8a07
+  dry-auto_inject (1.2.2) sha256=e548b45177c12768a1cb7b18563da21252420cbfce8e415ae8bafa97ca12d152
+  dry-cli (2.0.0) sha256=472fef1e0aa0a7051e4ade0ae6011db365efc5009f44f237337eb904f764d8d9
+  dry-configurable (1.4.1) sha256=c33edcf23b471ae4281f41e4ac62eefd5d1146e86b985b25eb32b9d86488409e
   dry-core (1.2.0) sha256=0cc5a7da88df397f153947eeeae42e876e999c1e30900f3c536fb173854e96a1
   dry-events (1.1.0) sha256=53f13960daf02cc06c2ea6cdf3209e29b0dd400f8977a8020834a68c044a78de
-  dry-files (1.1.0) sha256=4fe91d007ad78d303b7f3a8a2321bbfc554fcc01aa11a6b37246658bbf8d41de
+  dry-files (1.2.0) sha256=3cc17a445337498e4e6e24ef7ec2c637575a3971fb3ff7c609b51b25a9704948
   dry-inflector (1.3.1) sha256=7fb0c2bb04f67638f25c52e7ba39ab435d922a3a5c3cd196120f63accb682dcc
-  dry-logger (1.2.2) sha256=eaf91bbc131135b2148d779fb22b8aff4a1b1ad616c721dab6d113beaa5e41c7
+  dry-logger (1.4.0) sha256=aaee9045e19b7ebb0177e97e7a342dcad2353dfe3716df7e0c8952b670a0268c
   dry-monitor (1.0.1) sha256=4ac8ed1f85b14bfde1aa0bce9496d7d2fc699c5a4a1131010c8014d5f9e7a309
-  dry-system (1.2.5) sha256=a02f57c18cbcc6c9c4ea99a7eed0afc830263d2051c855a46a7229ea3708d143
+  dry-system (1.3.1) sha256=5fdf560a03dd7c5489e76ef4a0be8903066331fd8d41774624b71a08e6ea01b6
   dry-transformer (1.1.0) sha256=87bfe22a708aa69f3e6e76a6119aba0b42999f154e4fe7c261d4673720534da3
-  erb (6.0.7) sha256=c5ca6dc25b0ef974a44dc8f59fe847577122483b1968a38dec305c60bf91ee92
+  erb (6.1.0) sha256=23b3069b7da84f36519eb4a18f40bb8e79b98efa9afacdaaf19e39eff350037b
   falcon (0.57.0) sha256=c9b060bc23a3b90a80376078aae037d8f48e0b2f12f5f30f360d4b29d7baf0f7
   fiber-annotation (0.2.0) sha256=7abfadf1d119f508867d4103bf231c0354d019cc39a5738945dec2edadaf6c03
   fiber-local (1.1.0) sha256=c885f94f210fb9b05737de65d511136ea602e00c5105953748aa0f8793489f06
   fiber-storage (1.0.1) sha256=f48e5b6d8b0be96dac486332b55cee82240057065dc761c1ea692b2e719240e1
-  hanami (2.3.2) sha256=2f1e7e10d760bd0c3929bcb55a42f38281bd5da507e40b98e62282f52f452e3b
-  hanami-cli (3.0.0) sha256=9d51bb7b0f0b4eaf67ea1dc8b27774428ee831647b107d2e9f6ad3317b1598ec
-  hanami-controller (2.3.2) sha256=2821a3284ac394324f23e31012d2d9f679730c105b9bc593dc5e2b7b1c68b1cc
-  hanami-router (2.3.1) sha256=81b3665cb851de5703bd2fea3f375eccb2af871288cf130ab0fbc42b3b8ae31f
-  hanami-utils (2.3.0) sha256=aa00f6c377ab4ad2cbe57d989781bace348c9f234201bc60715058dc6e220999
-  hansi (0.2.1) sha256=7e27dfd729f1692a3a7690fc0ef3af9d5e3cfc0285bb135cae7e56180e4805db
-  io-console (0.9.2) sha256=efa74f891dd03c0939a931dfc6e74c2813d904763d456ea9762b0525e748db08
+  hanami (3.1.0) sha256=3c7999c77bcf48c195ad04fc69b77d0e8b758f2ac8c97ac0b816acacc2cc3f22
+  hanami-action (3.1.0) sha256=59fc0dfd8fd4b6557875af155f1cfdcddcd958a85c146994b0cc945d4435d21f
+  hanami-cli (3.1.0) sha256=cb0b940d7142546dee25c3d24e1824f27a260f668e48f25e5ae0f6520094597e
+  hanami-router (3.1.0) sha256=68d587aefe8933247cd8e9538017aaecb416f6e51e6099e8e15f88c3bbc9dbc8
+  hanami-utils (3.1.0) sha256=18a1606e5a1bfa507a89561b5ef06e2c1f894d4da6ccec1177d1d05fc27a1815
+  io-console (0.9.6) sha256=1df4aee1622ab6666cd0a5ae5ad9ccc77bddd32d6c3a325fa452011ef1e4b9c1
   io-endpoint (0.19.0) sha256=547aaefe9a78bc57fe25f9f7661b460395ebdfda506f70fdf4cc71d2ae5ca578
   io-event (1.22.3) sha256=1b12f144898bd36b689ee1e0898750fc04adf039188c7e24a05f21fa63cc6adb
   io-stream (0.15.0) sha256=636c5394c09d76b19a4a5f62600cb375f899ade3d20bef5310b418173d7f9a70
-  irb (1.18.0) sha256=de9454a0703a54704b9811a5ef31a60c86949fbf4013fcf244fabc7c775248e3
-  json (3.2.0) sha256=4a4e222a9ee6ffb296ab3171b6b39d85fec83afc4e7b57eee17edf68c74aec87
+  irb (1.19.0) sha256=55ee56acbdd6c9fe06a2e6909f46a24e5c41f45f16906bab04e8049cf46f1d27
+  json (3.3.2) sha256=c0bb984ea82012f44b89384d10769b0898030c1068acc5f1cd1b4f2d7ff17759
   localhost (1.8.0) sha256=df7ea825b4f64949c588c17efac86bc47ddc4460d723778abe933b71759b2701
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   mustermann (3.1.1) sha256=4c6170c7234d5499c345562ba7c7dfe73e1754286dcc1abb053064d66a127198
-  mustermann-contrib (3.1.1) sha256=c3ecf24f71668222e7554721fa6957d9dfe504997fd8c12a8557d8c39a82a81d
   openssl (4.1.0) sha256=b5e2d34361ff57a5d8d66ca998da106c07810af57c95b840a470edd65bf2f207
+  ostruct (0.6.3) sha256=95a2ed4a4bd1d190784e666b47b2d3f078e4a9efda2fccf18f84ddc6538ed912
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
-  prettyprint (0.2.0) sha256=2bc9e15581a94742064a3cc8b0fb9d45aae3d03a1baa6ef80922627a0766f193
-  prism (1.9.0) sha256=7b530c6a9f92c24300014919c9dcbc055bf4cdf51ec30aed099b06cd6674ef85
+  prettyprint (0.2.1) sha256=d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4
+  prism (2.3.0) sha256=1a12f07cfc8627ae13036759d3b02347752badaadd596a2e98b88d12f38d3ad3
   protocol-hpack (1.5.1) sha256=6feca238b8078da1cd295677d6f306c6001af92d75fe0643d33e6956cbc3ad91
   protocol-http (0.72.1) sha256=5b0d718fb5d45ebc2690bf204977bb62d6550773e55c417ee9aa61be032876f3
   protocol-http1 (0.43.0) sha256=df2ebdb968362536836990f53464cec09d0b6a86b617b765ecb5286550d10ab0
@@ -257,9 +252,9 @@ CHECKSUMS
   rack-session (2.1.2) sha256=595434f8c0c3473ae7d7ac56ecda6cc6dfd9d37c0b2b5255330aa1576967ffe8
   rackup (2.3.1) sha256=6c79c26753778e90983761d677a48937ee3192b3ffef6bc963c0950f94688868
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
-  rbs (4.2.0) sha256=51f7b886dcc05bc09e10b901daa6a81829f6adc03101d6ca9ea4aac6103e0674
-  rdoc (8.0.0) sha256=03bf8c08a9639658855a0cfd77c0abca8325c227693f7f33f82957811348c469
-  reline (0.7.0) sha256=5b012d8e55dbf9d450f12bde2cf7d15ff546ae80b3f8f3b30e570d431815583d
+  rbs (4.3.0) sha256=b8d2b93b10b13599251ffc47545773b10856ca42be83b1339c743e28ed4c9ee0
+  rdoc (8.2.0) sha256=c5dd59a5bec8d5eb2fda9e1de9fa9613576039ee42eaf73d209e2fb6cc67d70c
+  reline (0.8.0) sha256=20788797551cb692dfb7a6b7e2b7e4de8560f31ba96c13582b359c5851f59837
   samovar (2.5.1) sha256=8a9fc41eb8868084f0321eb41678c485cfbc7d282fb306c0be67c3284b1d2394
   string-format (0.2.0) sha256=bc981c14116b061f12134549f32fa2d61a17b5a35dd6fd36596c21722a789af6
   tsort (0.2.0) sha256=9650a793f6859a43b6641671278f79cfead60ac714148aabe4e3f0060480089f

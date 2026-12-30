@@ -10,7 +10,7 @@
     "response": true
   },
   "engine": "Falcon",
-  "description": "Hanami 2.3 actions and router on Puma, one worker per core. Routing and params through the Hanami API, JSON generated per request, gzip through Rack::Deflater.",
+  "description": "Hanami actions and router.",
   "repo": "https://github.com/hanami/hanami",
   "enabled": true,
   "tests": [
@@ -23,5 +23,7 @@
     "json-tls",
     "8gbit"
   ],
-  "maintainers": []
+  "maintainers": [
+    "p8"
+  ]
 }
