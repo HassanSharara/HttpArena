@@ -1,0 +1,180 @@
+module Main
+
+import web.Router
+import web.Web
+import json.JsonDecode
+import json.JsonNumber
+
+let queryInt name ctx = Web.query name ctx |> Option.andThen Int.fromString
+
+baseline : Web.HttpHandler 'e
+let baseline ctx =
+  match (queryInt "a" ctx, queryInt "b" ctx) with
+  | (Some a, Some b) ->
+    if Web.method ctx = Http.POST then
+      match Http.bodyText ctx.request.body with
+      | Err error -> Web.badRequest error ctx
+      | Ok text ->
+        match Int.fromString (String.trim text) with
+        | Some n -> Web.text (Int.toString (a + b + n)) ctx
+        | None -> Web.badRequest "expected an integer body" ctx
+    else
+      Web.text (Int.toString (a + b)) ctx
+  | _ -> Web.badRequest "expected integers a and b" ctx
+
+delay : Clock -> Web.HttpHandler { Clock }
+let delay clock ctx =
+  match Web.intParam "ms" ctx with
+  | Some ms ->
+    if ms < 0 then
+      Web.badRequest "negative delay" ctx
+    else
+      let payload = Bytes.fromString (Int.toString ms)
+      let reply = Http.response 200 (Http.delayedBody clock ms payload)
+      let headers =
+        ctx.response.headers |> Headers.remove "Content-Length" |> Headers.set "Content-Type" "text/plain; charset=utf-8"
+      Web.Halt { ctx with response = { reply with headers = headers } }
+  | None -> Web.badRequest "expected milliseconds" ctx
+
+echo : Web.HttpHandler 'e
+let echo ctx = Web.byteStream ctx.request.body ctx
+
+// Preserve the default decoder's error location on invalid JSON or duplicate keys.
+let explain bytes =
+  match JsonDecode.fromBytes JsonDecode.value bytes with
+  | Err error -> Err (JsonDecode.readErrorToString error)
+  | Ok _ -> Err "unsupported JSON document"
+
+let document bytes =
+  match JsonDocument.parseBytes bytes with
+  | Err _ -> explain bytes
+  | Ok doc -> if JsonDocument.hasUniqueNames doc then Ok doc else explain bytes
+
+// For each output position, undo the rotation and then the reversal.
+let permute k doc =
+  let source n i = (n - 1 - i + k % n) % n
+  JsonDocument.permuteArrays source doc
+
+let reordered k text =
+  match JsonDocument.parse text with
+  | Err _ -> None
+  | Ok doc -> Result.toOption (Result.map JsonDocument.toString (permute k doc))
+example: reordered 2 "[1,2,3,4]" = Some "[2,1,4,3]"
+example: reordered 0 "{\"x\":[[],[1,true,null]]}" = Some "{\"x\":[[null,true,1],[]]}"
+
+let reorder k doc =
+  match permute k doc with
+  | Ok updated -> Web.jsonUsing JsonDocument.toBytes updated
+  | Err _ -> Web.badRequest "invalid permutation"
+
+roundTrip : Web.HttpHandler 'e
+let roundTrip ctx =
+  match queryInt "k" ctx with
+  | Some k ->
+    if k < 0 || k > 999999999 then
+      Web.badRequest "k out of range" ctx
+    else
+      Web.bindJsonUsing document (reorder k) ctx
+  | None -> Web.badRequest "expected an integer k" ctx
+
+// Copy decoded object members so the original document can be released.
+type Table = { fields : Array JsonDocument.Members, prices : Array Int, quantities : Array Int }
+
+let integer name row =
+  match JsonDocument.field name row |> Option.andThen JsonDocument.numberText with
+  | None -> None
+  | Some token ->
+    match JsonNumber.fromString token with
+    | Ok number -> Result.toOption (JsonNumber.toInt number)
+    | Err _ -> None
+
+let collect root count pos fields prices quantities =
+  if pos = count then
+    Ok { fields = fields, prices = prices, quantities = quantities }
+  else
+    match JsonDocument.element pos root with
+    | None -> Err "expected an array"
+    | Some entry ->
+      match (JsonDocument.members entry, integer "price" entry, integer "quantity" entry) with
+      | (Some members, Some price, Some quantity) ->
+        collect root count (pos + 1) (Array.push (JsonDocument.copyMembers members) fields) (Array.push price prices) (Array.push quantity quantities)
+      | _ -> Err "invalid product"
+
+let dataset bytes =
+  match document bytes with
+  | Err message -> Err message
+  | Ok doc ->
+    let root = JsonDocument.root doc
+    if JsonDocument.kind root = JsonDocument.ArrayKind then
+      let length = Option.withDefault 0 (JsonDocument.length root)
+      collect root length 0 (Array.withCapacity length) (Array.withCapacity length) (Array.withCapacity length)
+    else
+      Err "expected an array"
+
+// Only the input columns are shared. Compute each total and encode all fields
+// for this request, including the fields that have no calculated values.
+page : Table -> Int -> Int -> Option JsonDocument.Value
+let page rows count multiplier =
+  let prices = rows.prices
+  let quantities = rows.quantities
+  let totals =
+    Array.init count (fun i -> Array.unsafeGet i prices * Array.unsafeGet i quantities * multiplier)
+  let columns = [| JsonDocument.ObjectColumn rows.fields, JsonDocument.IntColumn "total" totals |]
+  match JsonDocument.rows count columns with
+  | None -> None
+  | Some items ->
+    Some (JsonDocument.Object [|
+      JsonDocument.Field "items" items,
+      JsonDocument.Field "count" (JsonDocument.Integer count)
+    |])
+
+products : Table -> Web.HttpHandler 'e
+let products rows ctx =
+  match (Web.intParam "count" ctx, queryInt "m" ctx) with
+  | (Some count, Some multiplier) ->
+    if count < 1 || count > Array.length rows.fields then
+      Web.badRequest "count out of range" ctx
+    else
+      match page rows count multiplier with
+      | None -> Web.Fail "invalid table"
+      | Some value -> Web.jsonUsing JsonDocument.encode value ctx
+  | _ -> Web.badRequest "expected integers count and m" ctx
+
+routes : Clock -> Table -> Web.HttpHandler { Clock }
+let routes clock rows = Router.router (Web.notFound "Not found") [
+  Router.get [
+    Router.route "/baseline11" baseline,
+    Router.route "/delay/{ms}" (delay clock),
+    Router.route "/json/{count}" (Web.gzip (products rows))
+  ],
+  Router.post [
+    Router.route "/baseline11" baseline,
+    Router.route "/json" roundTrip,
+    Router.route "/echo" echo
+  ]
+]
+
+read : FileSystem -> String -> Result Bytes String / { FileSystem }
+let read fs name =
+  match Path.fromString name with
+  | Err _ -> Err ("invalid path: " ++ name)
+  | Ok path -> Result.mapError FileSystem.errorToString (File.readBytes fs 1048576 path)
+
+serve : Runtime -> Result Unit String / { Clock, Concurrency, FileSystem, Net, Tls }
+let serve runtime =
+  match (read runtime.fs "/data/dataset.json", read runtime.fs "/certs/server.crt", read runtime.fs "/certs/server.key") with
+  | (Err error, _, _) | (_, Err error, _) | (_, _, Err error) -> Err error
+  | (Ok data, Ok cert, Ok key) ->
+    match dataset data with
+    | Err error -> Err error
+    | Ok rows ->
+      let app = routes runtime.clock rows
+      let http _ = Web.serve runtime 8080 app
+      let https _ = Web.serveTls runtime 8081 cert key app
+      Option.withDefault (Err "server cancelled") (Async.race runtime.concurrency http https)
+
+public main : Runtime -> Unit / { Clock, Concurrency, Console, FileSystem, Net, Tls }
+let main runtime =
+  match serve runtime with
+  | Ok _ -> ()
+  | Err error -> runtime.console.writeError (error ++ "\n")

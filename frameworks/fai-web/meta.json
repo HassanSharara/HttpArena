@@ -1,0 +1,29 @@
+{
+  "display_name": "Fai Web",
+  "language": "Fai",
+  "engine": "Fai Http",
+  "type": "experimental",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "description": "Fai Web 0.2.2 on Fai 0.3.3. A native executable using Web handlers, Router, the standard HTTP/1.1 server, rustls, JsonDocument and Web's gzip middleware.",
+  "repo": "https://github.com/Krzysztof-Cieslak/fai/tree/main/packages/web",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async",
+    "latency-10k",
+    "latency-1m",
+    "connections-1m",
+    "json",
+    "json-comp",
+    "json-tls",
+    "8gbit"
+  ],
+  "maintainers": ["Krzysztof-Cieslak"]
+}

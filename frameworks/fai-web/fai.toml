@@ -1,0 +1,15 @@
+manifest-version = 1
+lock-targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[package]
+name = "fai-web-arena"
+version = "0.1.0"
+publish = false
+fai-version = "^0.3.3"
+
+[toolchain]
+version = "0.3.3"
+
+[dependencies]
+web = { git = "https://github.com/Krzysztof-Cieslak/fai.git", subdir = "packages/web", version = "0.2.2" }
+json = { git = "https://github.com/Krzysztof-Cieslak/fai.git", subdir = "packages/json", version = "0.1.2" }

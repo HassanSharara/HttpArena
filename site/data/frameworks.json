@@ -919,6 +919,20 @@
       "response": true
     }
   },
+  "Fai Web": {
+    "dir": "fai-web",
+    "description": "Fai Web 0.2.2 on Fai 0.3.3. A native executable using Web handlers, Router, the standard HTTP/1.1 server, rustls, JsonDocument and Web's gzip middleware.",
+    "repo": "https://github.com/Krzysztof-Cieslak/fai/tree/main/packages/web",
+    "type": "experimental",
+    "engine": "Fai Http",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "fastapi": {
     "dir": "fastapi",
     "description": "FastAPI async web framework on Uvicorn (uvloop)",
