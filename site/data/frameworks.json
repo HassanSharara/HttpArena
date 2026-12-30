@@ -2496,6 +2496,13 @@
     "type": "emerging",
     "engine": ""
   },
+  "pot-ferrobol": {
+    "dir": "pot-ferrobol",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with ferrobol: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "pot-gcobol": {
     "dir": "pot-gcobol",
     "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with gcobol: one process per CPU, each with its own SO_REUSEPORT listener and an io_uring loop (epoll where io_uring is not allowed), every system call a static CALL into the C library.",

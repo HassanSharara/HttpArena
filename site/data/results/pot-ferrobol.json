@@ -1,0 +1,24 @@
+{
+  "framework": "pot-ferrobol",
+  "results": {
+    "htcpcp-4096": {
+      "framework": "pot-ferrobol",
+      "language": "COBOL",
+      "rps": 1728708,
+      "avg_latency": "2.36ms",
+      "p99_latency": "49.00ms",
+      "cpu": "3379.4%",
+      "memory": "54MiB",
+      "connections": 4096,
+      "threads": 96,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "180.59MB/s",
+      "reconnects": 692539,
+      "status_2xx": 12965087,
+      "status_3xx": 0,
+      "status_4xx": 4321998,
+      "status_5xx": 0
+    }
+  }
+}
