@@ -1,0 +1,8 @@
+{
+  "name": "httparena-barejs-grpc",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "barejs": "0.90.1"
+  }
+}

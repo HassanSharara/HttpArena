@@ -1,0 +1,18 @@
+{
+  "display_name": "barejs",
+  "language": "TS",
+  "type": "experimental",
+  "mode": "standard",
+  "engine": "bun",
+  "description": "BareJS zero-dependency gRPC server (barejs/grpc) running on Bun with its built-in HTTP/2 and Proto3 codec: h2c on 8080 and h2+TLS (ALPN h2) on 8443.",
+  "repo": "https://github.com/xarhang/bareJS",
+  "website": "https://xarhang.github.io/bareJS/",
+  "enabled": true,
+  "tests": [
+    "unary-grpc",
+    "unary-grpc-tls"
+  ],
+  "maintainers": [
+    "xarhang"
+  ]
+}

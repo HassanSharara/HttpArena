@@ -285,6 +285,32 @@
       "response": true
     }
   },
+  "barejs": {
+    "dir": "barejs",
+    "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
+    "repo": "https://github.com/xarhang/bareJS",
+    "type": "experimental",
+    "engine": "bun",
+    "mode": "standard",
+    "website": "https://xarhang.github.io/bareJS/",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    },
+    "variants": [
+      {
+        "dir": "barejs-grpc",
+        "description": "BareJS zero-dependency gRPC server (barejs/grpc) running on Bun with its built-in HTTP/2 and Proto3 codec: h2c on 8080 and h2+TLS (ALPN h2) on 8443.",
+        "repo": "https://github.com/xarhang/bareJS",
+        "type": "experimental",
+        "engine": "bun",
+        "mode": "standard",
+        "website": "https://xarhang.github.io/bareJS/"
+      }
+    ]
+  },
   "barejs-uws": {
     "dir": "barejs-uws",
     "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, built-in compression middleware, static file handler, and native WebSocket routing.",
@@ -300,20 +326,13 @@
       "response": true
     }
   },
-  "barejs": {
-    "dir": "barejs",
-    "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
-    "repo": "https://github.com/xarhang/bareJS",
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
     "type": "experimental",
-    "engine": "bun",
-    "mode": "standard",
-    "website": "https://xarhang.github.io/bareJS/",
-    "completeness": {
-      "routing": true,
-      "middleware": true,
-      "request": true,
-      "response": true
-    }
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
   },
   "beast-baseline": {
     "dir": "beast-baseline",
