@@ -30,3 +30,15 @@ SimpleW is Modern Web Server for .NET. Designed for Simplicity. Built for Speed.
 
 - Plain HTTP listens on `8080`.
 - If `/certs/server.crt` and `/certs/server.key` are mounted, HTTPS for `json-tls` listens on `8081`.
+
+## Compliance and resilience
+
+`meta.json` enables HTTP/1.1 and WebSocket compliance (`spec: ["h1", "ws"]`)
+and opts into resilience (`resilience: true`). From the repository root:
+
+```bash
+./scripts/spec.sh simplew --save
+./scripts/resilience.sh simplew --save
+```
+
+Resilience runs separately on a dedicated Linux benchmark host; it is not run by `/benchmark`.
