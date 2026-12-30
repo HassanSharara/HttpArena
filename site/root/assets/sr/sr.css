@@ -1256,18 +1256,20 @@ table.runs{border-collapse:collapse; width:100%; font:500 .76rem/1.3 var(--mono)
 
 /* Seven tabs with their labels: between the wide layout and the one where
    the labels go, the tabs drop their icons instead, which frees the room the
-   seventh takes */
-@media (min-width:1181px) and (max-width:1500px){
+   seventh tab and the fifth header icon take */
+@media (min-width:1321px) and (max-width:1550px){
   .tn svg, .top-nav .fw-btn svg{display:none}
   .tn, .top-nav .fw-btn{padding:.42rem .5rem}
 }
 
 /* ── phones and narrow windows ── */
-@media (max-width:1180px){
-  .plate{flex-basis:clamp(170px, 20vw, 240px)}
+@media (max-width:1320px){
   .top .nav-search{flex-basis:120px}
   .tn span, .top-nav .fw-btn span{display:none}
   .tn, .top-nav .fw-btn{padding:.45rem .55rem}
+}
+@media (max-width:1180px){
+  .plate{flex-basis:clamp(170px, 20vw, 240px)}
 }
 @media (max-width:900px){
   :root{ --ear:16px; --top-h:50px }
@@ -1371,6 +1373,10 @@ table.runs{border-collapse:collapse; width:100%; font:500 .76rem/1.3 var(--mono)
   .brand-ico{width:22px; height:22px}
   .round-btn{padding:0 .4rem}
   .lcd, .v-prof .lcd{min-width:66px; padding:0 5px}
+}
+@media (max-width:350px){
+  .top .icon-btn{width:29px; height:29px}
+  .top-links, .pg .top-links{gap:.15rem}
 }
 @media (prefers-reduced-motion:reduce){
   .led.act{animation:none !important}

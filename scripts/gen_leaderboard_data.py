@@ -2039,7 +2039,7 @@ def _org_nodes():
     return [
         {"@type": "Organization", "@id": SITE + "/#org", "name": "HttpArena",
          "url": SITE + "/", "logo": SITE + "/favicon.svg",
-         "sameAs": ["https://github.com/MDA2AV/HttpArena"]},
+         "sameAs": ["https://github.com/MDA2AV/HttpArena", "https://x.com/HttpArena"]},
         {"@type": "WebSite", "@id": SITE + "/#website", "url": SITE + "/",
          "name": "HttpArena", "alternateName": SITE_ALT_NAME, "inLanguage": "en",
          "publisher": {"@id": SITE + "/#org"}},
