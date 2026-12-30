@@ -1,0 +1,24 @@
+{
+  "display_name": "TopStack",
+  "language": "C++",
+  "type": "engine",
+  "engine": "epoll + picohttpparser",
+  "description": "C++20 HTTP/1.1 engine. TopStack Queue distributes sockets to per-CPU epoll loops. Each loop applies readiness events with local update_all batches. GrowBuf and SlotPool hold connection state, Scratch backs yyjson. Monotonic timers for async delay.",
+  "repo": "https://github.com/sceptern/topstack",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "uneven-con",
+    "latency-10k",
+    "latency-1m",
+    "connections-1m",
+    "async",
+    "json",
+    "json-tls",
+    "8gbit"
+  ],
+  "maintainers": [
+    "sceptern"
+  ]
+}
