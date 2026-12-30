@@ -1,0 +1,24 @@
+{
+  "framework": "cafecito-cobol",
+  "results": {
+    "htcpcp-4096": {
+      "framework": "cafecito-cobol",
+      "language": "COBOL",
+      "rps": 2131999,
+      "avg_latency": "1.91ms",
+      "p99_latency": "63.60ms",
+      "cpu": "3408.8%",
+      "memory": "40MiB",
+      "connections": 4096,
+      "threads": 96,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "222.72MB/s",
+      "reconnects": 852849,
+      "status_2xx": 15989347,
+      "status_3xx": 0,
+      "status_4xx": 5330646,
+      "status_5xx": 0
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "display_name": "cafecito-cobol",
+  "language": "COBOL",
+  "description": "Hand-written pure COBOL HTCPCP coffee pot compiled with GnuCOBOL 3.2. Listens on 0.0.0.0:8080 with one pinned process per allowed CPU, SO_REUSEPORT, and an epoll loop. Every response is computed at runtime from its request.",
+  "enabled": true,
+  "tests": ["htcpcp"],
+  "maintainers": ["doctorcorral"]
+}

@@ -1,0 +1,9 @@
+build/
+
+__pycache__/
+*.pyc
+
+# GnuCOBOL build output
+*.o
+*.so
+*.lst
