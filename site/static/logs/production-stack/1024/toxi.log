@@ -1,0 +1,31 @@
+
+─── httparena-toxi-production-stack-server-1 — status=running exit=0 oom=false error=
+
+─── httparena-toxi-production-stack-edge-1 — status=running exit=0 oom=false error=
+{"level":"info","ts":1798635585.625289,"msg":"maxprocs: Leaving GOMAXPROCS=30: CPU quota undefined"}
+{"level":"info","ts":1798635585.6253037,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":243039854592,"previous":9223372036854775807}
+{"level":"info","ts":1798635585.6253066,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+{"level":"info","ts":1798635585.6253083,"msg":"adapted config to JSON","adapter":"caddyfile"}
+{"level":"warn","ts":1798635585.6253095,"msg":"Caddyfile input is not formatted; run 'caddy fmt --overwrite' to fix inconsistencies","adapter":"caddyfile","file":"/etc/caddy/Caddyfile","line":10}
+{"level":"warn","ts":1798635585.6253126,"logger":"admin","msg":"admin endpoint disabled"}
+{"level":"info","ts":1798635585.6254687,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x1ff23a5d9400"}
+{"level":"info","ts":1798635585.6256962,"logger":"http.auto_https","msg":"automatic HTTPS is completely disabled for server","server_name":"srv0"}
+{"level":"info","ts":1798635585.626796,"logger":"http.log","msg":"server running","name":"srv0","protocols":["h1","h2"]}
+{"level":"info","ts":1798635585.6365862,"logger":"tls","msg":"cleaning storage unit","storage":"FileStorage:/data/caddy"}
+{"level":"info","ts":1798635585.639613,"msg":"autosaved config (load with --resume flag)","file":"/config/caddy/autosave.json"}
+{"level":"info","ts":1798635585.6396325,"msg":"serving initial configuration"}
+{"level":"info","ts":1798635585.6426337,"logger":"tls","msg":"finished cleaning storage units"}
+
+─── httparena-toxi-production-stack-cache-1 — status=running exit=0 oom=false error=
+7:C 30 Dec 2026 12:59:43.947 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+7:C 30 Dec 2026 12:59:43.947 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+7:C 30 Dec 2026 12:59:43.947 * Redis version=7.4.8, bits=64, commit=00000000, modified=0, pid=7, just started
+7:C 30 Dec 2026 12:59:43.947 * Configuration loaded
+7:M 30 Dec 2026 12:59:43.947 * monotonic clock: POSIX clock_gettime
+7:M 30 Dec 2026 12:59:43.948 * Running mode=standalone, port=6379.
+7:M 30 Dec 2026 12:59:43.948 * Server initialized
+7:M 30 Dec 2026 12:59:43.949 * Ready to accept connections tcp
+[redis] seeded from /seed.txt
+
+─── httparena-toxi-production-stack-authsvc-1 — status=running exit=0 oom=false error=
+authsvc listening on 0.0.0.0:9090 (JWT HMAC-SHA256)

@@ -374,6 +374,14 @@
     "engine": "Boost.Asio / Boost.Beast",
     "mode": "standard"
   },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -3383,11 +3391,12 @@
   },
   "toxi": {
     "dir": "toxi",
-    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec.",
-    "repo": "https://github.com/meshackbahati/toxi",
+    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec. Toxi 4.0.0.",
+    "repo": "https://github.com/toxi-rs/toxi",
     "type": "experimental",
     "engine": "hyper",
     "mode": "standard",
+    "website": "https://rust-toxi.dev",
     "completeness": {
       "routing": true,
       "middleware": true,
