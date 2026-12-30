@@ -2959,6 +2959,13 @@
       "response": true
     }
   },
+  "siphon-pot": {
+    "dir": "siphon-pot",
+    "description": "HTCPCP in GnuCOBOL with a stream parser, stable ranked additions and Linux epoll.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "sisk": {
     "dir": "sisk",
     "description": "Sisk is a lightweight, agnostic, simple, and robust web development framework.",

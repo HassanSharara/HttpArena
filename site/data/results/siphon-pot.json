@@ -1,0 +1,24 @@
+{
+  "framework": "siphon-pot",
+  "results": {
+    "htcpcp-4096": {
+      "framework": "siphon-pot",
+      "language": "COBOL",
+      "rps": 1167924,
+      "avg_latency": "3.50ms",
+      "p99_latency": "12.20ms",
+      "cpu": "3343.9%",
+      "memory": "63MiB",
+      "connections": 4096,
+      "threads": 96,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "122.01MB/s",
+      "reconnects": 466855,
+      "status_2xx": 8758976,
+      "status_3xx": 0,
+      "status_4xx": 2920270,
+      "status_5xx": 0
+    }
+  }
+}

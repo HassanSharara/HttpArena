@@ -1,0 +1,12 @@
+{
+  "display_name": "siphon-pot",
+  "language": "COBOL",
+  "description": "HTCPCP in GnuCOBOL with a stream parser, stable ranked additions and Linux epoll.",
+  "enabled": true,
+  "tests": [
+    "htcpcp"
+  ],
+  "maintainers": [
+    "ayushozha"
+  ]
+}
