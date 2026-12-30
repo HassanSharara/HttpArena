@@ -1,0 +1,24 @@
+{
+  "framework": "pot-ourobol",
+  "results": {
+    "htcpcp-4096": {
+      "framework": "pot-ourobol",
+      "language": "COBOL",
+      "rps": 1637160,
+      "avg_latency": "2.50ms",
+      "p99_latency": "51.00ms",
+      "cpu": "3377.3%",
+      "memory": "61MiB",
+      "connections": 4096,
+      "threads": 96,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "171.02MB/s",
+      "reconnects": 655870,
+      "status_2xx": 12278095,
+      "status_3xx": 0,
+      "status_4xx": 4093510,
+      "status_5xx": 0
+    }
+  }
+}
