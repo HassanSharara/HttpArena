@@ -3314,6 +3314,13 @@
       }
     ]
   },
+  "taut": {
+    "dir": "taut",
+    "description": "Taut pure-Taut formally verified HTTP/1.1 zero-allocation wire engine (`std.net.http.http_serve_sharded_wire`) with Linux SO_REUSEPORT per-core epoll reactors, strict RFC 9112 smuggling validation, Perceus RC zero-GC memory management, and per-worker non-blocking monotonic timer wheels.",
+    "repo": "https://github.com/taut-lang/taut",
+    "type": "engine",
+    "engine": "std.net.http"
+  },
   "terrane": {
     "dir": "terrane",
     "description": "Self-hosted, Z3-verified Terrane native AOT HTTP/1.1 engine (std/http + ext/http/server epoll/SO_REUSEPORT worker pool with container-aware cpuset/cgroup worker sizing and zero C runtime dependencies). Parses /data/dataset.json into typed values at startup and dynamically serializes every item via std/json/builder with on-the-fly pure-Terrane gzip and Brotli compression, traversal-safe fresh static file serving with pre-compressed .br/.gz negotiation, scoped 4 MiB streaming /spec compliance, and per-worker prepared PostgreSQL queries (ext/postgres, respecting DATABASE_MAX_CONN) for async-db and fortunes.",

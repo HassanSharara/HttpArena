@@ -1,0 +1,369 @@
+import std.encoding.json as json
+import std.net.http as http
+import std.os.env as env
+import std.os.fs as fs
+import std.text as text
+import std.time as time
+
+pure fn parse_int_span(b Bytes, start Int, stop Int) Option[Int] {
+    let n = b.len()
+    var i = if start < 0 { 0 } else { start }
+    var j = if stop > n { n } else { stop }
+    while i < j && b[i].match(32u8 | 9u8 | 10u8 | 13u8) {
+        i += 1
+    }
+    while j > i && b[j - 1].match(32u8 | 9u8 | 10u8 | 13u8) {
+        j -= 1
+    }
+    if i >= j {
+        return None
+    }
+    var neg = false
+    if b[i] == 45u8 {
+        neg = true
+        i += 1
+    } else if b[i] == 43u8 {
+        i += 1
+    }
+    if i >= j {
+        return None
+    }
+    var acc = 0
+    while i < j {
+        let ch = b[i].as(Int)
+        if ch < 48 || ch > 57 {
+            return None
+        }
+        acc = acc * 10 + (ch - 48)
+        i += 1
+    }
+    Some(if neg { -acc } else { acc })
+}
+
+pure fn sum_query_ints(b Bytes, qoff Int, qlen Int) Int {
+    let n = b.len()
+    let stop = if qoff + qlen > n { n } else { qoff + qlen }
+    var sum = 0
+    var i = if qoff < 0 { 0 } else { qoff }
+    while i < stop {
+        var amp = i
+        while amp < stop && b[amp] != 38u8 {
+            amp += 1
+        }
+        var eq = i
+        while eq < amp && b[eq] != 61u8 {
+            eq += 1
+        }
+        if eq < amp {
+            match parse_int_span(b, eq + 1, amp) {
+                Some(v) => { sum += v }
+                None => {}
+            }
+        }
+        i = amp + 1
+    }
+    sum
+}
+
+pure fn query_param_int(b Bytes, qoff Int, qlen Int, key_byte Int) Int {
+    let n = b.len()
+    let stop = if qoff + qlen > n { n } else { qoff + qlen }
+    var i = if qoff < 0 { 0 } else { qoff }
+    while i < stop {
+        var amp = i
+        while amp < stop && b[amp] != 38u8 {
+            amp += 1
+        }
+        if amp - i >= 3 && b[i].as(Int) == key_byte && b[i + 1] == 61u8 {
+            match parse_int_span(b, i + 2, amp) {
+                Some(v) => { return if v < 0 { 0 } else { v } }
+                None => {}
+            }
+        }
+        i = amp + 1
+    }
+    0
+}
+
+pure fn reorder_json(v json.JsonValue, k Int) json.JsonValue {
+    match v {
+        json.JArr(items) => {
+            let n = len(items)
+            if n == 0 {
+                return json.JArr([])
+            }
+            var transformed List[json.JsonValue] = []
+            var i = 0
+            while i < n {
+                transformed = push(transformed, reorder_json(items[i], k))
+                i += 1
+            }
+            if n < 2 {
+                return json.JArr(transformed)
+            }
+            // Reverse, then rotate right by `r = k mod n`:
+            // index j in result comes from reversed[(j - r + n) % n] = transformed[n - 1 - ((j - r + n) % n)]
+            let r = if k >= 0 { k % n } else { 0 }
+            var out List[json.JsonValue] = []
+            var j = 0
+            while j < n {
+                let rev_idx = (j + n - r) % n
+                let src_idx = n - 1 - rev_idx
+                out = push(out, transformed[src_idx])
+                j += 1
+            }
+            json.JArr(out)
+        }
+        json.JObj(entries) => {
+            let n = len(entries)
+            var out List[json.JsonEntry] = []
+            var i = 0
+            while i < n {
+                let e = entries[i]
+                out = push(out, json.JsonEntry.new(e.entry_key(), reorder_json(e.entry_val(), k)))
+                i += 1
+            }
+            json.JObj(out)
+        }
+        _ => v
+    }
+}
+
+fn handle_arena_direct(
+    req http.HttpWireRequest,
+    raw Bytes,
+    chunked_body Option[Bytes],
+    inout out Bytes,
+    inout delay_ms Int
+) Int {
+    if req.path_eq(raw, "/baseline11") {
+        var total = if req.query_len > 0 { sum_query_ints(raw, req.query_off, req.query_len) } else { 0 }
+        if req.method == http.Post && req.body_len > 0 {
+            let bv = match chunked_body {
+                Some(cb) => parse_int_span(cb, 0, cb.len())
+                None => parse_int_span(raw, req.body_off, req.body_off + req.body_len)
+            }
+            match bv {
+                Some(v) => { total += v }
+                None => {}
+            }
+        }
+        http.http_wire_write_plain_int_into(out, total, req.keep_alive)
+        return if req.keep_alive { 0 } else { 1 }
+    }
+    if req.path_starts_with(raw, "/delay/") {
+        let ms = match parse_int_span(raw, req.path_off + 7, req.path_off + req.path_len) {
+            Some(v) => if v < 0 { 0 } else { v }
+            None => 0
+        }
+        if ms > 0 {
+            delay_ms = ms
+        }
+        http.http_wire_write_plain_int_into(out, ms, req.keep_alive)
+        return if req.keep_alive { 0 } else { 1 }
+    }
+    if req.path_eq(raw, "/json") && req.method == http.Post {
+        let k = if req.query_len > 0 { query_param_int(raw, req.query_off, req.query_len, 107) } else { 0 }
+        let body_bytes = match chunked_body {
+            Some(cb) => cb
+            None => if req.body_len > 0 && req.body_off >= 0 && req.body_off + req.body_len <= raw.len() {
+                raw[req.body_off..req.body_off + req.body_len]
+            } else {
+                Bytes.new(0)
+            }
+        }
+        if body_bytes.len() == 0 {
+            http.http_wire_write_text_into(out, 400, "text/plain", "empty json body", req.keep_alive)
+            return if req.keep_alive { 0 } else { 1 }
+        }
+        let body_txt = body_bytes.to_text()
+        match json.JsonValue.parse(body_txt) {
+            Ok(doc) => {
+                match doc {
+                    json.JObj(_) | json.JArr(_) => {
+                        let out_txt = reorder_json(doc, k).stringify()
+                        http.http_wire_write_text_into(out, 200, "application/json", out_txt, req.keep_alive)
+                        return if req.keep_alive { 0 } else { 1 }
+                    }
+                    _ => {
+                        http.http_wire_write_text_into(
+                            out,
+                            400,
+                            "text/plain",
+                            "root must be object or array",
+                            req.keep_alive
+                        )
+                        return if req.keep_alive { 0 } else { 1 }
+                    }
+                }
+            }
+            Err(_) => {
+                http.http_wire_write_text_into(out, 400, "text/plain", "invalid json", req.keep_alive)
+                return if req.keep_alive { 0 } else { 1 }
+            }
+        }
+    }
+    if req.path_eq(raw, "/pipeline") {
+        http.http_wire_write_text_into(out, 200, "text/plain", "ok", req.keep_alive)
+        return if req.keep_alive { 0 } else { 1 }
+    }
+    if req.path_eq(raw, "/spec") {
+        let imf = http.http_format_imf_date(time.now_unix_secs())
+        if req.method == http.Get {
+            http.http_wire_write_text_dated_into(out, 200, "text/plain", "spec ok", imf, req.keep_alive)
+            return if req.keep_alive { 0 } else { 1 }
+        }
+        if req.method == http.Head {
+            http.http_wire_write_head_dated_into(out, 200, "text/plain", 7, imf, req.keep_alive)
+            return if req.keep_alive { 0 } else { 1 }
+        }
+        if req.method_eq(raw, "OPTIONS") {
+            http.http_wire_write_options_dated_into(out, "GET, HEAD, POST, OPTIONS", imf, req.keep_alive)
+            return if req.keep_alive { 0 } else { 1 }
+        }
+        if req.method == http.Post {
+            let body_bytes = match chunked_body {
+                Some(cb) => cb
+                None => if req.body_len > 0 && req.body_off >= 0 && req.body_off + req.body_len <= raw.len() {
+                    raw[req.body_off..req.body_off + req.body_len]
+                } else {
+                    Bytes.new(0)
+                }
+            }
+            http.http_wire_write_bytes_dated_into(out, 200, "application/octet-stream", body_bytes, imf, req.keep_alive)
+            return if req.keep_alive { 0 } else { 1 }
+        }
+        http.http_wire_write_text_dated_into(out, 405, "text/plain", "method not allowed", imf, req.keep_alive)
+        return if req.keep_alive { 0 } else { 1 }
+    }
+    if req.path_eq(raw, "/spec/headers") {
+        let imf = http.http_format_imf_date(time.now_unix_secs())
+        let h_start = if req.hdr_off < 0 { 0 } else { req.hdr_off }
+        let h_end = if h_start + req.hdr_len > raw.len() { raw.len() } else { h_start + req.hdr_len }
+        let tb = text.TextBuilder.new()
+        var i = h_start
+        while i < h_end {
+            if raw[i] == 13u8 && i + 1 < h_end && raw[i + 1] == 10u8 {
+                tb.push_byte(10)
+                i += 2
+            } else {
+                tb.push_byte(raw[i].as(Int))
+                i += 1
+            }
+        }
+        http.http_wire_write_text_dated_into(out, 200, "text/plain", tb.finish(), imf, req.keep_alive)
+        return if req.keep_alive { 0 } else { 1 }
+    }
+    http.http_wire_write_text_into(out, 404, "text/plain", "not found", req.keep_alive)
+    if req.keep_alive { 0 } else { 1 }
+}
+
+record ArenaHandler {
+    tag Int
+}
+
+impl http.HttpWireHandler for ArenaHandler {
+    fn handle(
+        self,
+        req http.HttpWireRequest,
+        raw Bytes,
+        chunked_body Option[Bytes],
+        inout out Bytes,
+        inout delay_ms Int
+    ) Int {
+        handle_arena_direct(req, raw, chunked_body, out, delay_ms)
+    }
+}
+
+pure fn count_cpu_list_span(b Bytes, start Int, stop Int) Int {
+    var total = 0
+    var i = start
+    while i < stop {
+        while i < stop && b[i].match(32u8 | 9u8 | 44u8) {
+            i += 1
+        }
+        if i >= stop {
+            break
+        }
+        var tok_end = i
+        while tok_end < stop && b[tok_end] != 44u8 && b[tok_end] != 10u8 && b[tok_end] != 13u8 {
+            tok_end += 1
+        }
+        var dash = i
+        while dash < tok_end && b[dash] != 45u8 {
+            dash += 1
+        }
+        if dash < tok_end {
+            match parse_int_span(b, i, dash) {
+                Some(lo) => match parse_int_span(b, dash + 1, tok_end) {
+                    Some(hi) => if hi >= lo && hi - lo < 4096 { total += hi - lo + 1 }
+                    None => {}
+                }
+                None => {}
+            }
+        } else {
+            match parse_int_span(b, i, tok_end) {
+                Some(_) => { total += 1 }
+                None => {}
+            }
+        }
+        i = tok_end + 1
+    }
+    total
+}
+
+fn detect_container_cpus() Int {
+    match fs.read("/proc/self/status") {
+        Ok(content) => {
+            let b = content.to_bytes()
+            let n = b.len()
+            let prefix = "Cpus_allowed_list:".to_bytes()
+            let plen = prefix.len()
+            var line_start = 0
+            while line_start < n {
+                var line_end = line_start
+                while line_end < n && b[line_end] != 10u8 {
+                    line_end += 1
+                }
+                if line_end - line_start > plen {
+                    var matched = true
+                    var k = 0
+                    while k < plen {
+                        if b[line_start + k] != prefix[k] {
+                            matched = false
+                            break
+                        }
+                        k += 1
+                    }
+                    if matched {
+                        let cnt = count_cpu_list_span(b, line_start + plen, line_end)
+                        if cnt >= 1 {
+                            return cnt
+                        }
+                    }
+                }
+                line_start = line_end + 1
+            }
+            16
+        }
+        Err(_) => 16
+    }
+}
+
+pub fn main() Int {
+    let raw_workers = match env.Env.get("TAUT_WORKERS") {
+        Some(w) => {
+            let wb = w.to_bytes()
+            match parse_int_span(wb, 0, wb.len()) {
+                Some(v) => if v >= 1 { v } else { detect_container_cpus() }
+                None => detect_container_cpus()
+            }
+        }
+        None => detect_container_cpus()
+    }
+    let workers = if raw_workers < 1 { 1 } else if raw_workers > 64 { 64 } else { raw_workers }
+    let port_out = AtomicInt.new(0)
+    let stop = AtomicInt.new(0)
+    discard http.http_serve_sharded_wire_handler("0.0.0.0:8080", workers, port_out, stop, ArenaHandler { tag = 0 })
+    0
+}

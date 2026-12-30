@@ -1,0 +1,21 @@
+{
+  "display_name": "taut",
+  "language": "Taut",
+  "engine": "std.net.http",
+  "type": "engine",
+  "description": "Taut pure-Taut formally verified HTTP/1.1 zero-allocation wire engine (`std.net.http.http_serve_sharded_wire`) with Linux SO_REUSEPORT per-core epoll reactors, strict RFC 9112 smuggling validation, Perceus RC zero-GC memory management, and per-worker non-blocking monotonic timer wheels.",
+  "repo": "https://github.com/taut-lang/taut",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "uneven-con",
+    "latency-10k",
+    "latency-1m",
+    "connections-1m",
+    "async",
+    "json"
+  ],
+  "spec": ["h1"],
+  "maintainers": ["cpunion"]
+}
