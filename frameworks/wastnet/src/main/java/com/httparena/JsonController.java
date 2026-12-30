@@ -1,6 +1,6 @@
 package com.httparena;
 
-import io.github.wycst.wast.json.JSON;
+import io.github.wycst.wast.json.JSONInstance;
 import io.github.wycst.wast.json.exceptions.JSONException;
 import io.github.wycst.wast.json.options.ReadOption;
 import io.github.wycst.wastnet.http.HttpMethod;
@@ -19,6 +19,8 @@ import java.util.Map;
 /** {@code GET /json/{count}?m={multiplier}} - serialized per request by the JSON converter. */
 @RestController
 public class JsonController {
+
+    private static final JSONInstance JSON_INSTANCE = new JSONInstance().useSWAR();
 
     @Endpoint("/json/{count}")
     public Object json(@PathParam("count") int count,
@@ -54,7 +56,7 @@ public class JsonController {
                 ? request.bodyStream().readAllBytes()
                 : request.getBodyData();
         try {
-            Object tree = JSON.parse(body, ReadOption.StrictMode);
+            Object tree = JSON_INSTANCE.parse(body, ReadOption.StrictMode, ReadOption.DisableCacheMapKey);
             reorderArrays(tree, k);
             return tree;
         } catch (JSONException e) {

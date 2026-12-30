@@ -1,9 +1,9 @@
 SO_REUSEPORT ENABLED: multi-listener on port 8080 with 32 io workers
-  [36mwastnet/1.0.4-SNAPSHOT[0m started in 107 ms
+  [36mwastnet/1.0.4-SNAPSHOT[0m started in 133 ms
   >>  Local:   http://localhost:8080
   >>  Network: http://192.168.1.105:8080
 SO_REUSEPORT ENABLED: multi-listener on port 8081 with 32 io workers
-  [36mwastnet/1.0.4-SNAPSHOT[0m started in 32 ms
+  [36mwastnet/1.0.4-SNAPSHOT[0m started in 27 ms
   >>  Local:   https://localhost:8081
   >>  Network: https://192.168.1.105:8081
 SO_REUSEPORT ENABLED: multi-listener on port 8082 with 32 io workers

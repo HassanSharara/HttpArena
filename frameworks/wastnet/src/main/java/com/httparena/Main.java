@@ -31,7 +31,7 @@ import io.github.wycst.wastnet.socket.tcp.NioConfig;
 public final class Main {
  
     // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
-    static final String version = "4";
+    static final String version = "6";
 
     private static final String CERT_FILE = "/certs/server.crt";
     private static final String KEY_FILE = "/certs/server.key";
@@ -95,6 +95,6 @@ public final class Main {
     }
 
     private static NioConfig config() {
-        return new NioConfig().testMode(); // testMode includes HTTP/1.1 pipelining
+        return new NioConfig().testMode().soReusePort(true); // testMode includes HTTP/1.1 pipelining
     }
 }
