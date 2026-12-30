@@ -44,26 +44,19 @@ fn reverse(mut v jsondoc.Value, from int, to int) {
 	}
 }
 
-// json_doc_key registers the per-request reusable document in the application's
-// scratch pool.
-fn json_doc_key(mut app vix.App) vix.ScratchKey {
-	return app.scratch[jsondoc.Doc]()
-}
-
 // json_route_post answers `POST /json?k=<k>`: the document comes back with every
 // array reversed and rotated right by `k`. A body that is not JSON is a 400,
 // which is what the arena's strictness suite expects. The document and the
 // response buffer are reused across requests, so after the first request the
-// handler allocates nothing.
-fn json_route_post(doc_key vix.ScratchKey) vix.Handler {
+// handler allocates nothing. The body is parsed directly from the request view,
+// without an intermediate reader or copy.
+fn json_route_post(mut app vix.App) vix.Handler {
+	doc_key := app.scratch[jsondoc.Doc]()
 	return fn [doc_key] (mut c vix.Ctx) ! {
 		k := c.req.query_i64('k') or { 0 }
-		body := c.req.body_str() or { '' }
-		// A view of the body's bytes, not a copy: the parser reads it once and copies
-		// every string and number into the document, so the body outlives the call.
-		src := unsafe { body.str.vbytes(body.len) }
+		body := c.req.body_bytes()!
 		doc := c.scratch[jsondoc.Doc](doc_key)
-		doc.parse(src) or {
+		doc.parse(body) or {
 			c.resp.status(400)
 			c.resp.text('the body is not a JSON document')
 			return

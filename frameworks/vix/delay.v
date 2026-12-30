@@ -2,6 +2,7 @@ module main
 
 import os
 import strconv
+import time
 import vix
 import vix.hub
 import vix.internal.bytes as vbytes
@@ -23,6 +24,7 @@ mut:
 	loop     &hub.Hub = unsafe { nil }
 	items    []DelayAttach
 	off      int
+	queued   bool
 	wake     fn (mut hub.Hub) = unsafe { nil }
 	sessions map[u64]&DelaySession
 	out      []u8
@@ -149,18 +151,23 @@ fn request_delay(head []u8) !int {
 	return ms
 }
 
-// enqueue hands a detached connection to its loop and wakes it once. The wake
-// closure is created per loop, never per connection.
+// enqueue hands a detached connection to its loop. The handler runs on the
+// connection's own loop, so the post needs no self-pipe wake; one post drains
+// every connection queued since the last turn.
 fn (mut s DelayShard) enqueue(mut target hub.Hub, conn hub.Conn, ms int) {
 	s.items << DelayAttach{
 		conn: conn
 		ms:   ms
 	}
-	target.post(s.wake)
+	if !s.queued {
+		s.queued = true
+		target.post_from_loop(s.wake)
+	}
 }
 
 // drain attaches every connection queued since the last wake.
 fn (mut s DelayShard) drain(mut h hub.Hub) {
+	s.queued = false
 	for {
 		if s.off >= s.items.len {
 			s.items.clear()
@@ -188,7 +195,7 @@ fn (mut s DelayShard) attach(mut h hub.Hub, mut conn hub.Conn, ms int) {
 		queue:  [ms]
 		armed:  true
 	}
-	h.add_timer(client.id, h.now() + ms, delay_fire)
+	h.add_timer(client.id, h.now() + hub.duration_ns(time.Duration(ms) * time.millisecond), delay_fire)
 }
 
 fn (mut s DelayShard) on_data(mut cl hub.Client, data []u8) {
@@ -202,7 +209,7 @@ fn (mut s DelayShard) on_data(mut cl hub.Client, data []u8) {
 	}
 	sess.armed = true
 	mut loop := unsafe { &hub.Hub(s.loop) }
-	loop.add_timer(cl.id, loop.now() + sess.queue[0], delay_fire)
+	loop.add_timer(cl.id, loop.now() + hub.duration_ns(time.Duration(sess.queue[0]) * time.millisecond), delay_fire)
 }
 
 fn (mut s DelayShard) fire(mut h hub.Hub, id u64) {
@@ -221,7 +228,7 @@ fn (mut s DelayShard) fire(mut h hub.Hub, id u64) {
 	}
 	if sess.queue.len > 0 {
 		sess.armed = true
-		h.add_timer(id, h.now() + sess.queue[0], delay_fire)
+		h.add_timer(id, h.now() + hub.duration_ns(time.Duration(sess.queue[0]) * time.millisecond), delay_fire)
 	}
 }
 

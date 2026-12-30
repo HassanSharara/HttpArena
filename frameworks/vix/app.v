@@ -1,9 +1,7 @@
 module main
 
-import db.pg
 import json2
 import os
-import strconv
 import strings
 import vix
 import vix.hub
@@ -15,11 +13,10 @@ import vix.viper
 
 const content_type_json = 'application/json'
 const default_addr = '0.0.0.0:8080'
+const default_tls_addr = '0.0.0.0:8081'
+const default_tls_cert = '/certs/server.crt'
+const default_tls_key = '/certs/server.key'
 const default_dataset = 'data/dataset.json'
-// default_body_buffer_max is above the largest body the profiles return (the
-// 24.5 KiB fortunes page) so the GC build reuses its buffer; smaller values drop
-// and rebuild it on every request.
-const default_body_buffer_max = 32768
 
 // Rating and DatasetItem are the shape of `data/dataset.json`, the 50 items the
 // `json-comp` profile asks for. The file is HttpArena's, so the answers can be
@@ -41,20 +38,13 @@ struct DatasetItem {
 }
 
 // State is the application state. `dataset` is written once before the server
-// starts and read by every worker without a lock; `loop` is the hub loop, and
-// `db` is a pool that is thread-safe by itself.
+// starts and read by every worker without a lock; `loop` is the hub loop.
 @[heap]
 struct State {
 mut:
 	loop    &hub.Pool = unsafe { nil }
 	shards  map[voidptr]&DelayShard
-	db      &pg.DB = unsafe { nil }
 	dataset []DatasetItem
-}
-
-fn env_int(name string, fallback int) int {
-	raw := os.getenv_opt(name) or { return fallback }
-	return int(strconv.parse_int(raw, 10, 32) or { fallback })
 }
 
 // baseline answers `a + b`, which is the whole of the profile's work. The
@@ -82,9 +72,16 @@ fn spec_options(mut c vix.Ctx) ! {
 
 // spec_post echoes the request body byte for byte.
 fn spec_post(mut c vix.Ctx) ! {
-	body := c.req.body_str()!
+	body := c.req.body_bytes()!
 	c.resp.set_header(.content_type, 'application/octet-stream')!
-	c.resp.text(body)
+	c.resp.bytes_view(body)
+}
+
+// echo_route answers the `8gbit` profile: the request body comes back byte for byte.
+fn echo_route(mut c vix.Ctx) ! {
+	body := c.req.body_bytes()!
+	c.resp.set_header(.content_type, 'application/octet-stream')!
+	c.resp.bytes_view(body)
 }
 
 // spec_headers echoes the request headers, one per line.
@@ -192,8 +189,9 @@ fn json_route(state &State) vix.Handler {
 
 // ws_route is the `echo-ws` family: every text frame goes back unchanged, which
 // is what gcannon's `--ws` counts. The socket runs on the hub, not on a worker.
-fn ws_route(state &State) vix.Handler {
+fn ws_route() vix.Handler {
 	return ws.new(
+		max_message: 65536
 		on_message: fn (mut w ws.Ws, msg ws.WsMessage) {
 			if msg.text {
 				w.write_text_bytes(msg.data) or {}
@@ -209,14 +207,17 @@ fn load_dataset(path string) ![]DatasetItem {
 	return json2.decode[[]DatasetItem](raw)!
 }
 
-fn build(workers int) !&vix.App {
+fn load_state() !&State {
 	dataset_path := os.getenv_opt('DATASET') or { default_dataset }
 	dataset := load_dataset(dataset_path) or {
 		return error('http_arena: cannot read the dataset at ${dataset_path}: ${err}')
 	}
-	mut state := &State{
+	return &State{
 		dataset: dataset
 	}
+}
+
+fn build(mut state &State, workers int) !&vix.App {
 	mut app := vix.new(state)
 	state.loop = app.hub(hub.HubOpts{
 		workers:   workers
@@ -224,9 +225,8 @@ fn build(workers int) !&vix.App {
 	})!
 	state.shards = map[voidptr]&DelayShard{}
 	new_delay_shards(mut state)
-	state.connect_db()
-	doc_key := json_doc_key(mut app)
-	app.routes(fn [state, doc_key] (mut r vix.Router) ! {
+	post_json := json_route_post(mut app)
+	app.routes(fn [state, post_json] (mut r vix.Router) ! {
 		r.get('/delay/{ms}', delay_route(state))!
 		r.get('/baseline11', baseline)!
 		r.post('/baseline11', baseline_post)!
@@ -237,30 +237,40 @@ fn build(workers int) !&vix.App {
 		r.get('/spec/headers', spec_headers)!
 		r.post('/spec/headers', spec_headers)!
 		r.get('/pipeline', pipeline)!
-		gz := gzip.new()
-		r.group('/json', fn [state, gz] (mut g vix.Group) ! {
-			g.use(gz)
+		r.group('/json', fn [state] (mut g vix.Group) ! {
+			g.use(gzip.new())
 			g.get('/{count}', json_route(state))!
 		})!
-		r.post('/json', json_route_post(doc_key))!
-		r.get('/fortunes', fortunes_route(state))!
-		r.get('/ws', ws_route(state))!
+		r.post('/json', post_json)!
+		r.post('/echo', echo_route)!
+		r.get('/ws', ws_route())!
 	})!
 	return app
 }
 
 fn main() {
 	workers := env_workers()
-	mut app := build(workers) or {
+	mut state := load_state() or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	mut app := build(mut state, workers) or {
 		eprintln(err.msg())
 		exit(1)
 	}
 	addr := os.getenv_opt('ADDR') or { default_addr }
-	max_conns := env_int('MAX_CONNS', 0)
-	read_buffer := env_int('READ_BUFFER', 0)
-	body_buffer_max := env_int('BODY_BUFFER_MAX', default_body_buffer_max)
-	app.configure(addr: addr, workers: workers, body_buffer_max: body_buffer_max)
-	app.run(viper.new(max_conns: max_conns, read_buffer: read_buffer)) or {
+	cert := os.getenv_opt('TLS_CERT') or { default_tls_cert }
+	key := os.getenv_opt('TLS_KEY') or { default_tls_key }
+	app.configure(workers: workers)
+	if !os.exists(cert) || !os.exists(key) {
+		app.run(viper.new(addr: addr)) or {
+			eprintln(err.msg())
+			exit(1)
+		}
+		return
+	}
+	app.run(viper.new(addr: addr),
+		viper.new(addr: default_tls_addr, tls_cert: cert, tls_key: key)) or {
 		eprintln(err.msg())
 		exit(1)
 	}
