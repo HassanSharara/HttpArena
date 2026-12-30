@@ -36,7 +36,7 @@ The agent can be wrong. If you disagree with a finding, say so in a comment: the
 
 ## Submit
 
-`/submit` checks the pull request and answers with a table of what is in place and what is missing. When nothing is missing, the pull request gets the label `submitted`.
+`/submit` checks the pull request and answers with a table of what is in place and what is missing. When nothing is missing, the pull request gets the label `submitted`, and the maintainers are asked for their review. Nobody is asked before that, so take the time you need.
 
 | | One entry | Two or more entries |
 |---|---|---|
@@ -47,4 +47,4 @@ The agent can be wrong. If you disagree with a finding, say so in a comment: the
 
 A pull request that touches several entries, such as an update of a runtime they share, does not make you responsible for entries that were already broken.
 
-Validation, review and benchmark count for the code they saw. When you change an entry afterwards, they have to run again, and a pull request you already submitted loses its label until you submit it again. Merging `main` or the commits with your benchmark results do not count as a change.
+Validation, review and benchmark count for the code they saw. When you change an entry afterwards, they have to run again, and a pull request you already submitted loses its label and the request for a review until you submit it again. Merging `main` or the commits with your benchmark results do not count as a change.

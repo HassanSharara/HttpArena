@@ -1,2 +1,5 @@
-# All files require review from MDA2AV and Kaliumhexacyanoferrat
+# GitHub requests a review from the owners as soon as a pull request is opened
 * @MDA2AV @Kaliumhexacyanoferrat
+
+# Entries have no owner: their review is requested by /submit (REVIEWERS in scripts/pr_process.py)
+/frameworks/

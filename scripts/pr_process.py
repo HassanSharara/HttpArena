@@ -36,6 +36,8 @@ import sys
 from pathlib import Path
 
 LABEL = "submitted"
+# asked for a review by /submit; .github/CODEOWNERS leaves the entries out, so that nobody is asked before
+REVIEWERS = ("MDA2AV", "Kaliumhexacyanoferrat")
 BOT = "github-actions[bot]"
 BOT_EMAIL = "github-actions[bot]@users.noreply.github.com"
 SITE = "https://http-arena.com"
@@ -288,8 +290,10 @@ def submit(number: int) -> None:
                      "say so in a comment: the maintainers read along.")
         return
     gh(f"repos/{repo()}/issues/{number}/labels", "-X", "POST", body={"labels": [LABEL]})
+    # GitHub refuses a request to the author
+    gh(f"repos/{repo()}/pulls/{number}/requested_reviewers", "-X", "POST", body={"reviewers": [r for r in REVIEWERS if r != pull["user"]["login"]]})
     post(number, marker("submit", {"sha": change.head, "trees": change.trees})
-         + f"## Submitted 🎉\n\n{table}\nThe pull request is labeled `{LABEL}`, and a maintainer will pick it up. "
+         + f"## Submitted 🎉\n\n{table}\nThe pull request is labeled `{LABEL}`, and the maintainers are asked for their review. "
            "Changing the code of an entry takes the label away again, and you submit once more when you are done.\n"
          + ("" if markers(comments, "submit") else SUPPORT))
 
@@ -303,6 +307,9 @@ def sync(number: int) -> None:
     if not submitted or submitted[0].get("trees") == change.trees:
         return
     gh(f"repos/{repo()}/issues/{number}/labels/{LABEL}", "-X", "DELETE")
+    asked = [r["login"] for r in pull["requested_reviewers"] if r["login"] in REVIEWERS]
+    if asked:
+        gh(f"repos/{repo()}/pulls/{number}/requested_reviewers", "-X", "DELETE", body={"reviewers": asked})
     post(number, f"The code changed since this pull request was submitted, so `{LABEL}` is removed. Comment `/submit` again when it is ready.")
 
 

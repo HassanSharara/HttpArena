@@ -150,14 +150,15 @@ class SubmitTests(Repository):
     def test_a_push_takes_the_label_away_only_when_the_entry_changed(self):
         self.commit({"frameworks/alpha/main.py": "1"})
         submitted = [self.marked("submit")]
-        for change_code, expected in ((False, 0), (True, 1)):
+        for change_code, calls in ((False, 0), (True, 2)):
             if change_code:
                 self.commit({"frameworks/alpha/main.py": "2"})
-            pull = {"labels": [{"name": p.LABEL}]}
+            pull = {"labels": [{"name": p.LABEL}], "requested_reviewers": [{"login": p.REVIEWERS[0]}, {"login": "somebody"}]}
             with mock.patch.object(p, "fetch", return_value=(pull, p.Change("HEAD"))), mock.patch.object(p, "comments_of", return_value=submitted), \
                  mock.patch.object(p, "gh") as gh, mock.patch.object(p, "post") as post:
                 p.sync(1)
-            self.assertEqual((gh.call_count, post.call_count), (expected, expected))
+            self.assertEqual((gh.call_count, post.call_count), (calls, calls // 2))
+        self.assertEqual(gh.call_args.kwargs["body"], {"reviewers": [p.REVIEWERS[0]]})
 
 
 class BundleTests(Repository):
@@ -303,10 +304,20 @@ class SubmitCommentTests(Repository):
         self.commit({"frameworks/alpha/main.py": "1"})
         first = p.marker("submit", {"sha": "x", "trees": {}}) + "## Submitted"
         for earlier, times in (([], 1), ([bot(first)], 0)):
-            with mock.patch.object(p, "fetch", return_value=({"state": "open"}, p.Change("HEAD"))), mock.patch.object(p, "comments_of", return_value=earlier), \
+            with mock.patch.object(p, "fetch", return_value=({"state": "open", "user": {"login": "u"}}, p.Change("HEAD"))), mock.patch.object(p, "comments_of", return_value=earlier), \
                     mock.patch.object(p, "checks_for", return_value=[("Merge", p.OK, "")]), mock.patch.object(p, "gh"), mock.patch.object(p, "post") as post:
                 p.submit(1)
             self.assertEqual(post.call_args[0][1].count("/sponsors/"), times)
+
+
+    def test_the_maintainers_are_asked_once_it_is_submitted_but_not_for_their_own(self):
+        self.commit({"frameworks/alpha/main.py": "1"})
+        for author, mark, asked in (("u", p.OK, [list(p.REVIEWERS)]), (p.REVIEWERS[0], p.OK, [list(p.REVIEWERS[1:])]), ("u", p.MISSING, [])):
+            with mock.patch.object(p, "fetch", return_value=({"state": "open", "user": {"login": author}}, p.Change("HEAD"))), \
+                    mock.patch.object(p, "comments_of", return_value=[]), mock.patch.object(p, "checks_for", return_value=[("Merge", mark, "")]), \
+                    mock.patch.object(p, "gh") as gh, mock.patch.object(p, "post"):
+                p.submit(1)
+            self.assertEqual([c.kwargs["body"]["reviewers"] for c in gh.call_args_list if c.args[0].endswith("/requested_reviewers")], asked)
 
 
 class BenchmarkMarkerTests(Repository):
