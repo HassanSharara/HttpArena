@@ -24,6 +24,7 @@ class ApiRouter extends Router {
     Route.get('/pipeline', baseline.pipeline);
     Route.get('/delay/{ms}', baseline.delay);
     Route.get('/json/{count}', json.items);
+    Route.post('/json', json.reorder);
     Route.get('/async-db', database.items);
     Route.get('/fortunes', database.fortunes);
     /// [] = same host only. A client with no Origin header (like the
