@@ -1,0 +1,16 @@
+set_project("pace-arena")
+set_languages("c11", "cxx20")
+add_rules("mode.release")
+set_optimize("fastest")
+add_cxflags("-march=native", "-flto", "-fno-semantic-interposition")
+add_ldflags("-flto=3")
+add_includedirs("pace/src")
+-- Use PACE's published module definitions with Debian's OpenSSL and liburing.
+includes("pace/xmake/options.lua")
+includes("pace/xmake/targets.lua")
+
+target("arena")
+    set_kind("binary")
+    add_deps("pace")
+    add_files("*.cpp", "benchmark.pb.cc", "yyjson.c")
+    add_syslinks("mimalloc", "crypto", "uring", "protobuf-lite", "isal")

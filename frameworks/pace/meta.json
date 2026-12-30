@@ -1,0 +1,38 @@
+{
+  "display_name": "PACE",
+  "language": "C++",
+  "type": "engine",
+  "engine": "PACE",
+  "description": "C++20 HTTP engine using PACE http::app, HTTP/1 connection rebalancing, io_uring with epoll fallback, and native TLS and QUIC. Uses yyjson, ISA-L gzip and Protobuf Lite.",
+  "repo": "https://github.com/TabNahida/PACE",
+  "enabled": true,
+  "tls_check": false,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async",
+    "uneven-con",
+    "connections-1m",
+    "latency-1m",
+    "latency-10k",
+    "json",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "static-tls",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h2c",
+    "json-h2c",
+    "baseline-h3",
+    "static-h3",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited",
+    "unary-grpc",
+    "unary-grpc-tls"
+  ],
+  "maintainers": [
+    "TabNahida"
+  ]
+}

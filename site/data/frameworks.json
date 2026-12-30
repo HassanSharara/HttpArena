@@ -342,6 +342,14 @@
     "engine": "Boost.Asio / Boost.Beast",
     "mode": "standard"
   },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -2363,6 +2371,13 @@
       "request": true,
       "response": true
     }
+  },
+  "PACE": {
+    "dir": "pace",
+    "description": "C++20 HTTP engine using PACE http::app, HTTP/1 connection rebalancing, io_uring with epoll fallback, and native TLS and QUIC. Uses yyjson, ISA-L gzip and Protobuf Lite.",
+    "repo": "https://github.com/TabNahida/PACE",
+    "type": "engine",
+    "engine": "PACE"
   },
   "paozhu": {
     "dir": "paozhu",
