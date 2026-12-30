@@ -1,7 +1,7 @@
 {
   "display_name": "muro-http-cobol",
   "language": "COBOL",
-  "description": "HTCPCP coffee pot whose RFC 2324 decisions are a Muro book emitted to COBOL. GnuCOBOL 3.2 listens on 0.0.0.0:8080 with one process per CPU, SO_REUSEPORT, and an epoll loop. Each response is computed from that request.",
+  "description": "HTCPCP coffee pot whose RFC 2324 protocol handling runs in COBOL emitted by Muro from muro/htcpcp.muro, paired with a hand-written COBOL socket, epoll/poll, and generic HTTP/1.1 framing host. Compiled with GnuCOBOL 3.2; listens on 0.0.0.0:8080 with one pinned worker per allowed CPU and SO_REUSEPORT.",
   "enabled": true,
   "tests": ["htcpcp"],
   "maintainers": []

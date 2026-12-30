@@ -1,5 +1,5 @@
-# HttpArena image and local binary. The COBOL sources are host/ plus the
-# emitted core; scripts/splice.py joins REPLY-AT into the host at build time.
+# HttpArena image and local binary. Pure COBOL on Linux (host/server.cob and
+# core/htcpcp.cob).
 .PHONY: all server
 
 all: server
