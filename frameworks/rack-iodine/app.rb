@@ -18,10 +18,6 @@ class App
 
   def call(env)
     case env['PATH_INFO']
-    when '/pipeline'
-      render_plain 'ok'
-    when '/echo'
-      render_octet env["rack.input"]&.read.to_s
     when '/baseline11'
       params = URI.decode_www_form(env['QUERY_STRING']).to_h
       total = params['a'].to_i + params['b'].to_i
@@ -30,6 +26,8 @@ class App
         total += body.to_i
       end
       render_plain total.to_s
+    when '/echo'
+      render_octet env["rack.input"]&.read.to_s
     when '/baseline2'
       params = URI.decode_www_form(env['QUERY_STRING']).to_h
       total = params['a'].to_i + params['b'].to_i
