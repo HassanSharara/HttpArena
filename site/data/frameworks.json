@@ -705,10 +705,10 @@
   },
   "cpeak": {
     "dir": "cpeak",
-    "description": "Cpeak for Rust is an HTTP framework on hyper with one single-threaded Tokio event loop per core. Routing, path and query parameters through the Cpeak API, JSON through res.json() (sonic-rs), Cpeak's built-in compression (gzip or brotli, per request; gzip set to level 1), cpeak::sleep() for the waits and Cpeak's https option (rustls) for TLS.",
+    "description": "Cpeak for Rust is an HTTP framework with its own HTTP/1.1 engine and one single-threaded Tokio event loop per core. Routing, path and query parameters through the Cpeak API, JSON through res.json() (Cpeak's own serde serializer), POST /json parsed into cpeak::Value, Cpeak's built-in compression (gzip or brotli, per request; gzip set to level 2, with ISA-L), cpeak::sleep() for the waits and Cpeak's https option (rustls, AES-128-GCM preferred) for TLS. Built with profile-guided optimization.",
     "repo": "https://github.com/Cododev-Technology/cpeak/tree/main/rust",
     "type": "emerging",
-    "engine": "hyper",
+    "engine": "cpeak",
     "mode": "tuned",
     "completeness": {
       "routing": true,

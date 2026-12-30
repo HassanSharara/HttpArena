@@ -4,10 +4,11 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-cpeak = "0.4.0"
+# cpeak 0.5.0 plus the HTTP/1.1 fixes merged up to Cododev-Technology/cpeak#20, not yet on crates.io
+cpeak = { git = "https://github.com/Cododev-Technology/cpeak", rev = "1131a12200ce4d9a9d6be5f79a9f7d2578b61605", features = ["isal"] }
 mimalloc = { version = "0.1", default-features = false, features = ["v2"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 # Only for GET /async-db
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
 deadpool-postgres = { version = "0.14", features = ["rt_tokio_1"] }
