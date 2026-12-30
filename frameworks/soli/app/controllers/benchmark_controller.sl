@@ -61,9 +61,7 @@ class BenchmarkController < Controller
   def fortunes
     rows = Item.find_by_sql("SELECT id, message FROM fortune", [])
     rows = rows + [{"id": 0, "message": "Additional fortune added at request time."}]
-    @fortunes = rows.sort_by { |row| row["message"] }.map do |row|
-      Fortune.new(id: row["id"], message: row["message"])
-    end
+    @page = FortunesPage.new(rows.sort_by { |row| row["message"] })
     render("fortunes/index", {}, {"layout": false})
   end
 

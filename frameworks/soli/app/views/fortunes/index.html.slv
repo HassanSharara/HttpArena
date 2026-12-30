@@ -4,8 +4,8 @@
 <body>
 <table>
 <tr><th>id</th><th>message</th></tr>
-<% for fortune in @fortunes %>
-<tr><td><%= fortune.id %></td><td><%= fortune.message %></td></tr>
+<% for row in @page.rows %>
+<tr><td><%= row["id"] %></td><td><%= row["message"] %></td></tr>
 <% end %>
 </table>
 </body>

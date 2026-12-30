@@ -13,7 +13,7 @@
 
 ## No kept responses
 
-Soli keeps the HTML of a view rendered again with identical plain data. The rows of `/fortunes` are `Fortune` structs, and a view given objects is never kept, so each request renders the page. The cache of compressed bodies is turned off (`SOLI_COMPRESS_CACHE_MB=0`), so each response is compressed.
+Soli keeps the HTML of a view rendered again with identical plain data. The view of `/fortunes` gets its rows in a `FortunesPage` object, and a view given an object is never kept, so each request renders the page. The cache of compressed bodies is turned off (`SOLI_COMPRESS_CACHE_MB=0`), so each response is compressed.
 
 ## Settings other than the defaults
 
