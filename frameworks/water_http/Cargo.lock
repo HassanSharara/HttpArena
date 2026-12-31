@@ -804,12 +804,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nanorand"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e3d189da485332e96ba8a5ef646a311871abd7915bf06ac848a9117f19cf6e4"
-
-[[package]]
 name = "ntex-bytes"
 version = "1.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1764,7 +1758,7 @@ dependencies = [
 [[package]]
 name = "water_http"
 version = "4.0.10"
-source = "git+https://github.com/HassanSharara/water_http?rev=aed4ad7#aed4ad7be35777d2d7d4e128b2de350999320d9a"
+source = "git+https://github.com/HassanSharara/water_http?rev=2772961#2772961c3fbfe818eb908451155224beb57ac7d6"
 dependencies = [
  "brotli",
  "bytes",
@@ -1804,7 +1798,6 @@ dependencies = [
  "integer_to_bytes",
  "libdeflater",
  "mimalloc",
- "nanorand",
  "num_cpus",
  "serde",
  "serde_json",
@@ -1820,7 +1813,7 @@ dependencies = [
 [[package]]
 name = "water_http_utils"
 version = "0.4.4-beta.1"
-source = "git+https://github.com/HassanSharara/water_http_utils?rev=4b8f98d#4b8f98d42b8481159ce057f4ccd4f2b0a2da7705"
+source = "git+https://github.com/HassanSharara/water_http_utils?rev=6d386f8#6d386f88758693015705b14c156d6be471910878"
 dependencies = [
  "memchr",
  "serde",
