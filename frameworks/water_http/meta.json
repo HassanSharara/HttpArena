@@ -1,0 +1,36 @@
+{
+  "display_name": "water-http",
+  "language": "Rust",
+  "type": "emerging",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "water_http",
+  "description": "water_http is a high-performance Rust framework built on Tokio, engineered for exceptional throughput and low latency. This benchmark implementation supports HTTP/1.1 over both plaintext and TLS, with working coverage across baseline, JSON, database, fortunes, static-file, compression, and connection workloads. Its results put water_http among the fastest frameworks in the world.",  "repo": "https://github.com/HassanSharara/water_http",
+  "enabled": true,
+  "resilience": true,
+  "spec": ["h1"],
+  "tests": [
+    "baseline",
+    "async",
+    "latency-1m",
+    "connections-1m",
+    "latency-10k",
+    "limited-conn",
+    "uneven-con",
+    "async-db",
+    "fortunes",
+    "json-comp",
+    "json",
+    "json-tls",
+    "8gbit",
+    "static-tls"
+  ],
+  "maintainers": [
+    "HassanSharara"
+  ]
+}
