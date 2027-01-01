@@ -48,13 +48,13 @@ pub fn run_server(){
         None
     );
 
-    conf.max_cached_buffers_count = 3;
+    conf.max_cached_buffers_count = 2;
     conf.enable_core_affinity();
     conf.default_read_buffer_size = 1024 * 4;
-    conf.default_write_buffer_size = 1024 * 16;
+    conf.default_write_buffer_size = 1024 * 4;
     conf.default_body_buffer_size = 1024 * 4;
     conf.max_buffer_size_for_cache_reading_buffers = 1024 * 8;
-    conf.max_buffer_size_for_cache_writing_buffers = 1024 * 32;
+    conf.max_buffer_size_for_cache_writing_buffers = 1024 * 16;
     conf.max_buffer_size_for_cache_body_buffers = 1024 * 4;
 
     conf.backlog = 4069;
