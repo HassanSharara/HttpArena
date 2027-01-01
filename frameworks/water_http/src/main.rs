@@ -58,7 +58,7 @@ pub fn run_server(){
     conf.max_buffer_size_for_cache_body_buffers = 1024 * 4;
 
     conf.backlog = 4069;
-    db::set_workers(cpu_nums + 4);
+    db::set_workers((cpu_nums * 2) - 2);
     // db::set_workers((conf.worker_threads_count * 2) - 2);
     RunServer!(
         conf,
