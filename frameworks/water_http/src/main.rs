@@ -48,7 +48,8 @@ pub fn run_server(){
         None
     );
 
-    conf.max_cached_buffers_count = 2;
+    conf.max_cached_buffers_count = 3;
+    conf.enable_core_affinity();
     conf.default_read_buffer_size = 1024 * 4;
     conf.default_write_buffer_size = 1024 * 16;
     conf.default_body_buffer_size = 1024 * 4;
@@ -57,7 +58,8 @@ pub fn run_server(){
     conf.max_buffer_size_for_cache_body_buffers = 1024 * 4;
 
     conf.backlog = 4069;
-    db::set_workers((conf.worker_threads_count * 2) - 2);
+    db::set_workers(cpu_nums + 4);
+    // db::set_workers((conf.worker_threads_count * 2) - 2);
     RunServer!(
         conf,
         ROOT,
