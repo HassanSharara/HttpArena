@@ -1758,7 +1758,7 @@ dependencies = [
 [[package]]
 name = "water_http"
 version = "4.0.10"
-source = "git+https://github.com/HassanSharara/water_http?rev=909052e#909052eda42750e4da91879f92cb8a8e35a3e915"
+source = "git+https://github.com/HassanSharara/water_http?rev=bd04f2b#bd04f2bf92d8759498ec65eb5315dda3d49c6cb8"
 dependencies = [
  "brotli",
  "bytes",
