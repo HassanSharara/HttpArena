@@ -49,7 +49,7 @@ pub fn run_server(){
         None
     );
 
-    conf.max_cached_buffers_count = 128;
+    conf.max_cached_buffers_count = 3;
     conf.enable_core_affinity();
     conf.default_read_buffer_size = 1024 * 4;
     conf.default_write_buffer_size = 1024 * 4;
