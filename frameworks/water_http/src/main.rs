@@ -38,7 +38,8 @@ pub fn run_server(){
     let cpu_nums = num_cpus::get();
     let mut conf = ServerConfigurations::bind_multi_ports(vec![8080, 8081]);
     conf.tls_ports  = vec![8081];
-    conf.worker_threads_count = cpu_nums + 2;
+    conf.worker_threads_count = cpu_nums ;
+    conf.listeners_count = 1;
 
     let cert_path = env::var("TLS_CERT").unwrap_or("/certs/server.crt".to_string());
     let key_path = env::var("TLS_KEY").unwrap_or("/certs/server.key".to_string());
@@ -48,7 +49,7 @@ pub fn run_server(){
         None
     );
 
-    conf.max_cached_buffers_count = 2;
+    conf.max_cached_buffers_count = 128;
     conf.enable_core_affinity();
     conf.default_read_buffer_size = 1024 * 4;
     conf.default_write_buffer_size = 1024 * 4;
@@ -56,7 +57,7 @@ pub fn run_server(){
     conf.max_buffer_size_for_cache_reading_buffers = 1024 * 8;
     conf.max_buffer_size_for_cache_writing_buffers = 1024 * 16;
     conf.max_buffer_size_for_cache_body_buffers = 1024 * 4;
-    conf.backlog = 4069;
+    conf.backlog = 8192;
     conf.set_nodelay(true);
     db::set_workers((cpu_nums * 2) - 2);
     // db::set_workers((conf.worker_threads_count * 2) - 2);

@@ -4,7 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-water_http = {git = "https://github.com/HassanSharara/water_http",rev = "bd04f2b" ,version = "4.0.10" ,features = ["thread_shared_struct","cpu_affinity","support_tls","accept_transfer_chunked","never_send_date_header","encode_files","use_only_http1"]}
+water_http = {git = "https://github.com/HassanSharara/water_http",rev = "a6631df" ,version = "4.0.10" ,features = ["thread_shared_struct","cpu_affinity","support_tls","accept_transfer_chunked","never_send_date_header","encode_files","use_only_http1"]}
+#beio water_http = {git = "https://github.com/HassanSharara/water_http",rev = "db96177" ,version = "4.0.10" ,features = ["thread_shared_struct","cpu_affinity","support_tls","accept_transfer_chunked","never_send_date_header","encode_files","use_only_http1"]}
 # important one water_http = {git = "https://github.com/HassanSharara/water_http",rev = "be0b321" ,version = "4.0.10" ,features = ["thread_shared_struct","cpu_affinity","support_tls","accept_transfer_chunked","never_send_date_header","encode_files","use_only_http1"]}
 #water_http = {git = "https://github.com/HassanSharara/water_http",rev = "5f244f9" ,version = "4.0.10" ,features = ["thread_shared_struct","cpu_affinity","support_tls","accept_transfer_chunked","encode_files","use_only_http1"]}
 #water_http = {version = "4.0.10", features = ["thread_shared_struct","support_tls","accept_transfer_chunked","encode_files","use_only_http1"]}
